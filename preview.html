@@ -584,6 +584,19 @@ body.tv .bar{display:none}
     if(j&&j.flights){ rocFlights=j.flights; rocAt=j.updated?new Date(j.updated):null; }
     renderPlanes();
   }
+  // Cities on ROC's boards -> airport and position, so the map uses ROC's own word for where a flight is from or going
+  // (positions from memory; close enough to draw the line on the map)
+  const CITY_AP = [
+    ['chicago o hare','ORD',41.9786,-87.9048],['chicago-midway','MDW',41.7868,-87.7522],['new york-jfk','JFK',40.6413,-73.7781],['new york-lga','LGA',40.7769,-73.8740],
+    ['newark','EWR',40.6925,-74.1687],['washington-iad','IAD',38.9531,-77.4565],['washington-dca','DCA',38.8512,-77.0402],['philadelphia','PHL',39.8744,-75.2424],
+    ['baltimore','BWI',39.1754,-76.6683],['boston','BOS',42.3656,-71.0096],['charlotte','CLT',35.2140,-80.9431],['atlanta','ATL',33.6407,-84.4277],
+    ['detroit','DTW',42.2162,-83.3554],['orlando','MCO',28.4312,-81.3081],['sanford','SFB',28.7776,-81.2375],['ft lauderdale','FLL',26.0742,-80.1506],
+    ['fort lauderdale','FLL',26.0742,-80.1506],['tampa','TPA',27.9755,-82.5332],['st petersburg','PIE',27.9102,-82.6874],['lakeland','LAL',27.9889,-82.0186],
+    ['punta gorda','PGD',26.9202,-81.9905],['fort myers','RSW',26.5362,-81.7552],['ft myers','RSW',26.5362,-81.7552],['west palm','PBI',26.6832,-80.0956],
+    ['sarasota','SRQ',27.3954,-82.5544],['myrtle beach','MYR',33.6797,-78.9283],['raleigh','RDU',35.8801,-78.7880],['charleston','CHS',32.8986,-80.0405],
+    ['savannah','SAV',32.1276,-81.2021],['nashville','BNA',36.1263,-86.6774],['minneapolis','MSP',44.8848,-93.2223],['denver','DEN',39.8561,-104.6737],
+    ['las vegas','LAS',36.0840,-115.1537],['dallas','DFW',32.8998,-97.0403],['houston','IAH',29.9902,-95.3368],['toronto','YYZ',43.6777,-79.6248]];
+  const cityAirport = city => { const c=(city||'').toLowerCase(); const hit=CITY_AP.find(([k])=>c.includes(k)); return hit?{iata:hit[1],lat:hit[2],lon:hit[3]}:null; };
   const fTime = f => new Date(f.expected||f.scheduled);
   const isCx = f => /cancel/i.test(f.status||'');
   function liveFor(f){
@@ -760,6 +773,13 @@ body.tv .bar{display:none}
       if(!selected){ pin(mm,ROC.lat,ROC.lon,'ROC'); const f=featured&&featured.f; mm.label.textContent=f?(f.airline+' '+f.number+(f.kind==='arrival'?' from '+f.city+' · not near Rochester yet':' to '+f.city+' · at the gate')):'No ROC flights to follow right now'; fitMap(mm,[ROC],10); return; }
       const sel=selected, n=nameOf(sel);
       glyph(mm,sel.lat,sel.lon,PLANE_SVG,sel.track||0);
+      // ROC flights: draw to the city on ROC's own board (the call sign's "usual route" can disagree)
+      const bf=featured&&featured.f&&featured.live===sel?featured.f:null, bap=bf?cityAirport(bf.city):null;
+      if(bf && bap){
+        const arr=bf.kind==='arrival'; setRoute(mm, arr?[bap,sel]:[sel,bap]); pin(mm,bap.lat,bap.lon,bap.iata);
+        mm.label.textContent=bf.code+' '+bf.number+' · '+(arr?'from ':'to ')+bf.city+' ('+bap.iata+')';
+        fitMap(mm,[bap,sel],9); return;
+      }
       const rt=await getRoute(n.cs);
       if(selected!==sel) return;                         // a newer refresh took over
       if(rt){
