@@ -365,7 +365,23 @@ body.tv .bar{display:none}
         const v=document.createElement('video'); v.muted=true; v.autoplay=true; v.playsInline=true; v.setAttribute('aria-label','Live '+c.name); el.prepend(v);
         const fail=()=>{ v.remove(); if(!el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty">This camera didn\'t load. NYSDOT may not allow other pages to show it.</div>'); };
         if(v.canPlayType('application/vnd.apple.mpegurl')){ v.src=c.src; v.onerror=fail; }
-        else if(window.Hls && Hls.isSupported()){ hlsNow=new Hls({lowLatencyMode:true}); hlsNow.on(Hls.Events.ERROR,(ev,d)=>{ if(d.fatal) fail(); }); hlsNow.loadSource(c.src); hlsNow.attachMedia(v); }
+        else if(window.Hls && Hls.isSupported()){
+          // Retry instead of giving up: network hiccups reload, video glitches recover, and a stalled picture restarts
+          let tries=0;
+          const start=()=>{ if(hlsNow){ try{ hlsNow.destroy(); }catch(e){} }
+            hlsNow=new Hls({lowLatencyMode:false, liveSyncDurationCount:3, manifestLoadingMaxRetry:6, levelLoadingMaxRetry:6, fragLoadingMaxRetry:6});
+            hlsNow.on(Hls.Events.ERROR,(ev,d)=>{ if(!d.fatal) return; tries++;
+              if(tries>8){ fail(); return; }
+              if(d.type===Hls.ErrorTypes.NETWORK_ERROR) setTimeout(()=>{ try{ hlsNow.startLoad(); }catch(e){} },2000);
+              else if(d.type===Hls.ErrorTypes.MEDIA_ERROR) hlsNow.recoverMediaError();
+              else setTimeout(start,3000); });
+            hlsNow.on(Hls.Events.FRAG_LOADED,()=>{ tries=0; });
+            hlsNow.loadSource(c.src); hlsNow.attachMedia(v); v.play().catch(()=>{}); };
+          start();
+          let last=-1, still=0;
+          const dog=setInterval(()=>{ if(!document.body.contains(v)){ clearInterval(dog); return; }
+            if(v.currentTime===last){ if(++still>=4){ still=0; start(); } } else { still=0; last=v.currentTime; } },5000);
+        }
         else fail();
         v.play && v.play().catch(()=>{});
       }
