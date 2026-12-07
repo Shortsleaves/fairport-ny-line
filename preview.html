@@ -343,6 +343,8 @@ body.tv .bar{display:none}
     {name:'Batavia',     lat:43.0317, lon:-78.1697},
     {name:'Williamson',  lat:43.2347, lon:-77.1194}
   ];
+  // The airport a plane is closest to (ROC or one of the small fields), for framing the map
+  const nearField = p => [{label:'ROC',lat:ROC.lat,lon:ROC.lon}].concat(FIELDS.map(f=>({label:f.name.toUpperCase(),lat:f.lat,lon:f.lon}))).sort((a,b)=>miles(a,p)-miles(b,p))[0];
   const AT_FIELD_MI = 5, AT_FIELD_FT = 4000;   // "at an airport": within 5 miles and under 4,000 ft
   const ROTATE_MS = 5*60000, HOLD_MS = 5*60000, MIN_STAY_MS = 60000;
   const PLANE_NEAR_MI = 3, PLANE_LOW_FT = 5000, TRAIN_SOON_MIN = 5;
@@ -784,6 +786,7 @@ body.tv .bar{display:none}
     for(const l of m.getStyle().layers){
       const id=l.id, src=l['source-layer']||'', t=l.type, low=(id+' '+src).toLowerCase();
       if(t==='background'){ set(id,'background-color',P.land); continue; }
+      if(board==='planes' && src==='aeroway'){ if(t==='fill'){ set(id,'fill-color','#e2d6bd'); set(id,'fill-opacity',1); } else if(/runway$|taxiway/.test(id)){ set(id,'line-color',/runway/.test(id)?'#5d6b74':'#9aa3a8'); } else hide(id); continue; }
       if(t==='fill'){ if(src==='water'){ set(id,'fill-color',P.water); set(id,'fill-opacity',1); set(id,'fill-outline-color',P.water); } else hide(id); continue; }
       if(t==='raster'||t==='hillshade'||t==='fill-extrusion'){ hide(id); continue; }
       if(t==='line'){
@@ -875,9 +878,9 @@ body.tv .bar{display:none}
     const mm=mapFor(board); if(!mm) return;
     await mm.ready; mm.m.resize();
     mm.markers.forEach(k=>k.remove()); mm.markers=[]; setRoute(mm,[]); const cs=mm.m.getSource('closed'); if(cs) cs.setData({type:'FeatureCollection',features:[]});
-    if(board==='autos') pin(mm,HOME.lat,HOME.lon,'HOME','home');
+    if(board==='autos') pin(mm,HOME.lat,HOME.lon,'PERINTON','home');
     if(board==='planes'){
-      if(!selected){ pin(mm,ROC.lat,ROC.lon,'ROC'); const f=featured&&featured.f; mm.label.textContent=f?(f.airline+' '+f.number+(f.kind==='arrival'?' from '+f.city+' · not near Rochester yet':' to '+f.city+' · at the gate')):'No ROC flights to follow right now'; fitMap(mm,[ROC],10); return; }
+      if(!selected){ pin(mm,ROC.lat,ROC.lon,'ROC'); const f=featured&&featured.f; mm.label.textContent=f?(f.airline+' '+f.number+(f.kind==='arrival'?' from '+f.city+' · not near Rochester yet':' to '+f.city+' · at the gate')):'No ROC flights to follow right now'; fitMap(mm,[ROC],13); return; }
       const sel=selected, n=nameOf(sel);
       glyph(mm,sel.lat,sel.lon,PLANE_SVG,sel.track||0);
       // ROC flights: draw to the city on ROC's own board (the call sign's "usual route" can disagree)
@@ -885,7 +888,7 @@ body.tv .bar{display:none}
       if(bf && bap){
         const arr=bf.kind==='arrival'; setRoute(mm, arr?[bap,sel]:[sel,bap]); pin(mm,bap.lat,bap.lon,bap.iata);
         mm.label.textContent=bf.code+' '+bf.number+' · '+(arr?'from ':'to ')+bf.city+' ('+bap.iata+')';
-        fitMap(mm,[bap,sel],9); return;
+        pin(mm,ROC.lat,ROC.lon,'ROC'); fitMap(mm,[ROC,sel],13,{top:40,bottom:56,left:50,right:70}); return;
       }
       const rt=await getRoute(n.cs);
       if(selected!==sel) return;                         // a newer refresh took over
@@ -893,16 +896,16 @@ body.tv .bar{display:none}
         const e=oneEnd(rt); setRoute(mm, e.dir==='FROM' ? [e.ap,sel] : [sel,e.ap]);
         pin(mm,e.ap.lat,e.ap.lon,e.ap.iata);
         mm.label.textContent=n.cs+' · '+(e.dir==='FROM'?'from ':'to ')+(e.ap.city||e.ap.iata)+' ('+e.ap.iata+') · usual route';
-        fitMap(mm,[e.ap,sel],9);
+        const near=nearField(sel); pin(mm,near.lat,near.lon,near.label); fitMap(mm,[near,sel],13,{top:40,bottom:56,left:50,right:70});
       } else {
         mm.label.textContent=n.cs+' · '+n.type+' · no route on file'+(/^[A-Z]{3}\d/.test(n.cs)?'':' (private flight)');
-        pin(mm,ROC.lat,ROC.lon,'ROC'); fitMap(mm,[sel,ROC],11);
+        const near=nearField(sel); pin(mm,near.lat,near.lon,near.label); fitMap(mm,[sel,near],13,{top:40,bottom:56,left:50,right:70});
       }
     }
     if(board==='trains'){
       // Just the train being followed and its route, from where it started to where it's going
       const t=nextTrain;
-      if(!t){ mm.label.textContent='No Amtrak train to follow right now'; pin(mm,HOME.lat,HOME.lon,'HOME','home'); fitMap(mm,[HOME],10); return; }
+      if(!t){ mm.label.textContent='No Amtrak train to follow right now'; pin(mm,HOME.lat,HOME.lon,'PERINTON','home'); fitMap(mm,[HOME],10); return; }
       const S=await loadStations(); if(nextTrain!==t) return;
       const pts=(S&&t.stops||[]).map(c=>S[c]).filter(Boolean);
       const has=isFinite(t.lat)&&isFinite(t.lon)&&t.lat;
