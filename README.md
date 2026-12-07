@@ -1,6 +1,6 @@
 # Perinton NY train board
 
-A home board for Perinton, NY: the live Fairport train camera, CSX freight behind the house (once the home receiver is set up), Amtrak trains through Fairport village, Erie Canal notices between Pittsford and Macedon, and National Weather Service conditions. December theme.
+A home board for Perinton, NY: four live cameras (Virtual Railfan Fairport West, plus Canal East of Main St., Fairport Wetlands East and Liftbridge Lane West / Festival Site), switched with tabs under the video, CSX freight behind the house (once the home receiver is set up), Amtrak trains through Fairport village, Erie Canal notices between Pittsford and Macedon, and National Weather Service conditions. December theme.
 
 - `index.html` is the board. Add `?demo` to the address to see sample data, `?view=tv` or `?view=phone` to force a layout.
 - `scripts/collect.py` runs every 15 minutes on GitHub Actions and saves `data/amtrak.json`, `data/weather.json`, `data/canal.json` and `data/boats.json`.

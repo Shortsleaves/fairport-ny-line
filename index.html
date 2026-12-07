@@ -34,7 +34,10 @@ html,body{margin:0;background:linear-gradient(180deg,var(--bg2) 0,var(--bg) 600p
 .cam iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .camtag{position:absolute;left:10px;top:10px;display:flex;gap:6px;align-items:center;pointer-events:none}
 .live{font-size:11px;font-weight:600;background:var(--red);color:#fff;padding:2px 7px;border-radius:4px}
-.camname{font-size:12px;background:rgba(17,26,35,.82);padding:2px 7px;border-radius:4px}
+.camtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:-6px}
+body.tv .camtabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.camtabs button{font:600 11px 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.5px;color:var(--mute);background:var(--board);border:1px solid var(--line);padding:6px 4px;min-height:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camtabs button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink);background:var(--card)}
 .panel{border:1px solid var(--line);border-top:3px solid var(--cap);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .freight{background:var(--card)}
 .amtrak{background:var(--board)}
@@ -148,8 +151,9 @@ body.tv .foot{font-size:12px}
     <div class="left">
       <div class="cam">
         <iframe id="camFrame" title="Live Fairport train camera, West view, from Virtual Railfan" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-        <div class="camtag"><span class="live mono">LIVE</span><span class="camname">Fairport camera · West view · Virtual Railfan</span></div>
+        <div class="camtag"><span class="live mono">LIVE</span></div>
       </div>
+      <div class="camtabs" id="camTabs" role="group" aria-label="Choose a camera"></div>
 
       <section class="canal" aria-live="polite">
         <div>
@@ -231,8 +235,23 @@ body.tv .foot{font-size:12px}
   const shortName = n => (n||'Train').replace('Empire Service','Empire').replace('Lake Shore Limited','Lake Shore');
   const shortDest = n => (n||'').replace(/^New York.*$/,'NYC').replace(/^Niagara Falls.*$/,'Niagara').replace(/^Toronto.*$/,'Toronto').replace(/^Chicago.*$/,'Chicago').replace(/^Boston.*$/,'Boston').replace(/, [A-Z]{2}$/,'');
 
-  // Camera (YouTube blocks it inside Claude previews and local files; works on the web address)
-  if(!demo) $('camFrame').src = 'https://www.youtube.com/embed/'+CAMERA_ID+'?autoplay=1&mute=1&playsinline=1&rel=0';
+  // Cameras: the first one is the default. Tabs under the video switch between them.
+  // (YouTube blocks its camera inside Claude previews and local files; works on the web address)
+  const DACAST = 'https://iframe.dacast.com/live/b0161c73b35531f6e128b3b2fcf75050/';
+  const CAMERAS = [
+    {tab:'FAIRPORT WEST',    name:'Fairport train camera, West view, from Virtual Railfan', src:'https://www.youtube.com/embed/'+CAMERA_ID+'?autoplay=1&mute=1&playsinline=1&rel=0'},
+    {tab:'CANAL E. OF MAIN', name:'Canal East of Main St. camera',                          src:DACAST+'fbf185696c4ba6f19088612ccb3c739a'},
+    {tab:'WETLANDS EAST',    name:'Fairport Wetlands East camera',                          src:DACAST+'eff00ae1-7c37-db39-c4ff-333bd09a485b'},
+    {tab:'LIFT BRIDGE WEST', name:'Liftbridge Lane West / Festival Site camera',            src:DACAST+'d6a02d692c823e05d21f1ef4f171a6f1'}
+  ];
+  function showCam(i){
+    const c=CAMERAS[i], f=$('camFrame');
+    f.title='Live '+c.name;
+    if(!demo) f.src=c.src;
+    $('camTabs').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed', j===i?'true':'false'));
+  }
+  CAMERAS.forEach((c,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=c.tab; b.title=c.name; b.addEventListener('click',()=>showCam(i)); $('camTabs').append(b); });
+  showCam(0);
 
   // ---------- Amtrak ----------
   function shape(tr){
