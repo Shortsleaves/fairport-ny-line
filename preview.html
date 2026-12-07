@@ -378,12 +378,6 @@ body.tv .bar{display:none}
     if(hlsNow){ try{ hlsNow.destroy(); }catch(e){} hlsNow=null; }
     if(c.kind==='live'){
       const f=document.createElement('iframe'); f.title='Live '+c.name; f.allow='autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen=true; f.referrerPolicy='strict-origin-when-cross-origin';
-      if(c.yt){
-        // YouTube shows its title bar and "More videos" for the first seconds; keep the camera covered until they fade
-        f.style.opacity='0'; f.style.transition='opacity .8s';
-        const cover=document.createElement('div'); cover.className='camempty mono'; cover.textContent='TUNING IN…'; el.append(cover);
-        setTimeout(()=>{ f.style.opacity='1'; cover.remove(); }, 8000);
-      }
       if(!demo) f.src=c.src; el.prepend(f);
       el.insertAdjacentHTML('beforeend','<div class="camtag"><span class="live mono">LIVE</span></div>');
     } else if(c.kind==='hls'){
@@ -409,6 +403,8 @@ body.tv .bar{display:none}
             hlsNow.on(Hls.Events.FRAG_LOADED,()=>{ tries=0; });
             hlsNow.loadSource(c.src); hlsNow.attachMedia(v); v.play().catch(()=>{}); };
           start();
+          const slow=setTimeout(()=>{ if(document.body.contains(v) && !(v.currentTime>0) && !el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty" data-wait>NYSDOT\'s camera isn\'t sending video right now. Still trying.</div>'); },30000);
+          v.addEventListener('playing',()=>{ clearTimeout(slow); const w=el.querySelector('[data-wait]'); if(w) w.remove(); });
           let last=-1, still=0;
           const dog=setInterval(()=>{ if(!document.body.contains(v)){ clearInterval(dog); return; }
             if(v.currentTime===last){ if(++still>=4){ still=0; start(); } } else { still=0; last=v.currentTime; } },5000);
