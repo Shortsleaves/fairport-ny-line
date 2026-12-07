@@ -1,8 +1,9 @@
 """Collect data for the Fairport NY Line board.
 
-Runs on GitHub Actions every 15 minutes and writes three files into site/data/:
+Runs on GitHub Actions every 15 minutes and writes these files into site/data/:
   amtrak.json  - Amtrak trains that pass Fairport (copy of the Amtraker feed, filtered)
   canal.json   - Erie Canal notices for Pittsford to Macedon (from canals.ny.gov)
+  weather.json - current conditions at KROC and active alerts for Perinton (api.weather.gov)
   boats.json   - boats broadcasting AIS between Pittsford and Macedon (from aisstream.io)
 
 Each part fails on its own: if one source is down, the others still update and
@@ -60,6 +61,37 @@ def amtrak():
         old["error"] = f"{NOW.isoformat()}: {e}"
         save("amtrak.json", old)
         print("amtrak failed:", e)
+
+
+# ---------- Weather (National Weather Service) ----------
+POINT = (43.09, -77.47)   # Perinton, near the canal
+STATION = "KROC"          # Rochester airport, nearest NWS observation station
+COMPASS = ["N","NE","E","SE","S","SW","W","NW"]
+
+
+def weather():
+    try:
+        r = requests.get(f"https://api.weather.gov/stations/{STATION}/observations/latest", headers=UA, timeout=30)
+        r.raise_for_status()
+        p = r.json()["properties"]
+        c = lambda v: None if v is None else v * 9 / 5 + 32
+        temp = c((p.get("temperature") or {}).get("value"))
+        feels = c((p.get("windChill") or {}).get("value")) or c((p.get("heatIndex") or {}).get("value")) or temp
+        kmh = (p.get("windSpeed") or {}).get("value")
+        deg = (p.get("windDirection") or {}).get("value")
+        a = requests.get(f"https://api.weather.gov/alerts/active?point={POINT[0]},{POINT[1]}", headers=UA, timeout=30)
+        a.raise_for_status()
+        alerts = [{"event": f["properties"].get("event"), "ends": f["properties"].get("ends") or f["properties"].get("expires"),
+                   "headline": f["properties"].get("headline")} for f in a.json().get("features", [])]
+        save("weather.json", {"updated": NOW.isoformat(), "observed": p.get("timestamp"), "tempF": temp, "feelsF": feels,
+                              "cond": p.get("textDescription"), "windMph": None if kmh is None else kmh * 0.621371,
+                              "windDir": None if deg is None else COMPASS[int((deg + 22.5) // 45) % 8], "alerts": alerts})
+        print(f"weather: {temp} F, {p.get('textDescription')}, {len(alerts)} alerts")
+    except Exception as e:
+        old = load("weather.json")
+        old["error"] = f"{NOW.isoformat()}: {e}"
+        save("weather.json", old)
+        print("weather failed:", e)
 
 
 # ---------- Canal notices ----------
@@ -211,5 +243,6 @@ def boats():
 
 if __name__ == "__main__":
     amtrak()
+    weather()
     canal()
     boats()

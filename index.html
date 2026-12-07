@@ -3,22 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fairport NY Line</title>
+<title>Perinton NY</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* Fairport NY Line v2: live camera, freight behind the house, Amtrak through the village, Erie Canal.
    Look matches the approved mockup: deep green, cream, signal red. */
-:root{--bg:#0f2219;--card:#15301f;--board:#0a1811;--line:#2c4a38;--rule:#3c5a48;--ink:#efe6d2;--soft:#d6cdb8;--mute:#a9b8ad;--dim:#8fa196;--past:#6f8277;--red:#c8452f;--redtxt:#f2a08f;--go:#4f9a78}
+:root{--bg:#16202b;--bg2:#1b2633;--card:#1f2c39;--board:#111a23;--line:#34465a;--rule:#46596e;--ink:#f2f0ea;--soft:#d9dde2;--mute:#a7b4c2;--dim:#8e9cab;--past:#7a8899;--red:#c8452f;--redtxt:#f2a08f;--go:#4f9a78;--accent:#e3a26b;--cap:rgba(242,240,234,.6)}
+/* Month themes: December is designed; other months use it until they are mocked up and approved. */
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+html{background:var(--bg)}
+html,body{margin:0;background:linear-gradient(180deg,var(--bg2) 0,var(--bg) 600px) no-repeat,var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
 .mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
 .disp{font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:800}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* Phone (base) */
-.stage{padding:20px 16px;display:flex;flex-direction:column;gap:14px;max-width:560px;margin:0 auto}
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:3px double var(--rule);padding-bottom:12px}
+.stage{position:relative;overflow:hidden;padding:20px 16px;display:flex;flex-direction:column;gap:14px;max-width:560px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:3px double var(--rule);padding-bottom:12px}
 .title{font-size:26px;letter-spacing:1px;line-height:1;white-space:nowrap}
 .sub{font-size:12px;color:var(--mute);margin-top:3px}
 .clock{font-size:20px;font-weight:600;line-height:1;text-align:right;white-space:nowrap}
@@ -28,12 +30,12 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,syste
 .err{font-size:13px;color:var(--redtxt);border:1px solid var(--red);border-radius:8px;padding:10px 12px}
 .main{display:flex;flex-direction:column;gap:14px}
 .left,.right{display:flex;flex-direction:column;gap:14px}
-.cam{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#1a2b23}
+.cam{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid var(--line);border-top:3px solid var(--cap);background:#1c2733}
 .cam iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .camtag{position:absolute;left:10px;top:10px;display:flex;gap:6px;align-items:center;pointer-events:none}
 .live{font-size:11px;font-weight:600;background:var(--red);color:#fff;padding:2px 7px;border-radius:4px}
-.camname{font-size:12px;background:rgba(10,24,17,.8);padding:2px 7px;border-radius:4px}
-.panel{border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.camname{font-size:12px;background:rgba(17,26,35,.82);padding:2px 7px;border-radius:4px}
+.panel{border:1px solid var(--line);border-top:3px solid var(--cap);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .freight{background:var(--card)}
 .amtrak{background:var(--board)}
 .phead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -56,7 +58,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,syste
 .row{display:grid;grid-template-columns:62px 1fr 64px;gap:8px;font-size:13px}
 .row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .late{color:var(--redtxt)}
-.canal{background:var(--board);border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:grid;gap:12px}
+.canal{background:var(--board);border:1px solid var(--line);border-top:3px solid var(--cap);border-radius:10px;padding:12px 16px;display:grid;gap:12px}
 .canal .v{font-size:15px;margin-top:2px}
 .canal a{color:var(--ink)}
 .tagrow{display:flex;align-items:center;gap:8px}
@@ -71,9 +73,23 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,syste
 button{font:600 13px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--rule);border-radius:6px;padding:10px 14px;min-height:44px;cursor:pointer}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
+.month{color:var(--accent);font-weight:600;letter-spacing:1px}
+.wxbox{order:3;flex:1 1 100%}
+.wx{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wx svg{flex:none}
+.wtemp{font-size:26px;font-weight:600;line-height:1}
+.wcond{font-size:14px}
+.wmore{font-size:12px;color:var(--mute);margin-top:2px}
+.alert{font-size:11px;font-weight:600;background:var(--red);color:#fff;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.flakes{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.flakes span{position:absolute;border-radius:50%;background:var(--ink)}
+.stage>*{position:relative;z-index:1}
+.stage>.flakes{position:absolute;z-index:0}
+body.snowing .flakes span{animation:fall linear infinite}
+@keyframes fall{from{transform:translateY(-30px)}to{transform:translateY(760px)}}
 /* TV: fixed 1280x720 board, scaled to fill the screen */
 body.tv{overflow:hidden;height:100vh}
-body.tv .stage{position:absolute;left:0;top:0;width:1280px;height:720px;max-width:none;margin:0;padding:24px 36px;gap:14px;transform-origin:0 0}
+body.tv .stage{overflow:hidden;position:absolute;left:0;top:0;width:1280px;height:720px;max-width:none;margin:0;padding:24px 36px;gap:14px;transform-origin:0 0}
 body.tv .title{font-size:44px;letter-spacing:3px}
 body.tv .sub,body.tv .date{font-size:14px}
 body.tv .clock{font-size:34px}
@@ -93,15 +109,31 @@ body.tv .row{grid-template-columns:70px 1fr 70px}
 body.tv .canal{grid-template-columns:250px 1fr;gap:18px}
 body.tv .canal .eyebrow{font-size:11px;letter-spacing:1px;white-space:nowrap}
 body.tv .bar{display:none}
+body.tv .top{gap:20px}
+body.tv .top{flex-wrap:nowrap}
+body.tv .wxbox{order:0;flex:1 1 auto;display:flex;justify-content:center}
+body.tv .wtemp{font-size:34px}
+body.tv .wcond{font-size:15px}
 body.tv .foot{font-size:12px}
 </style>
 </head>
 <body>
 <div class="stage" id="stage">
+  <div class="flakes" id="flakes" aria-hidden="true"></div>
   <header class="top">
     <div>
-      <div class="title disp">FAIRPORT NY LINE</div>
-      <div class="sub">Trains behind the house and through Fairport village</div>
+      <div class="title disp">PERINTON NY</div>
+      <div class="sub"><span class="month" id="month">DECEMBER</span></div>
+    </div>
+    <div class="wxbox" id="wxbox" hidden>
+      <div class="wx">
+        <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" id="wxIcon"></svg>
+        <div>
+          <div><span class="wtemp mono" id="wTemp">—</span> <span class="wcond" id="wCond"></span></div>
+          <div class="wmore" id="wMore"></div>
+        </div>
+        <span class="alert" id="wAlert" hidden></span>
+      </div>
     </div>
     <div>
       <div class="clock mono" id="clock">--:--</div>
@@ -172,7 +204,7 @@ body.tv .foot{font-size:12px}
     <button type="button" id="fsBtn">Full screen</button>
   </div>
 
-  <div class="foot">Freight logged by a home receiver (detector radio + microphone). Amtrak times past Fairport are estimates from Rochester station times. Data: <a href="https://amtraker.com">Amtraker</a>, NYS Canal Corporation notices, <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan camera</a>.</div>
+  <div class="foot">Freight logged by a home receiver (detector radio + microphone). Amtrak times past Fairport are estimates from Rochester station times. Data: <a href="https://amtraker.com">Amtraker</a>, NYS Canal Corporation notices, National Weather Service, <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan camera</a>.</div>
 </div>
 
 <script>
@@ -351,6 +383,43 @@ body.tv .foot{font-size:12px}
     else { const d=Math.max(0,Math.round((now-posted)/86400000)); tg.className='tag mono posted'; tg.textContent=d===0?'POSTED TODAY':'POSTED '+d+(d===1?' DAY':' DAYS')+' AGO'; }
   }
 
+  // ---------- Weather (National Weather Service, saved by the GitHub job) ----------
+  const ICONS = {
+    snow:'<path d="M7 14a4 4 0 0 1 .5-8 5 5 0 0 1 9.6 1.2A3.5 3.5 0 0 1 17 14z"/><path d="M8 18l.01 0M12 20l.01 0M16 18l.01 0"/>',
+    rain:'<path d="M7 14a4 4 0 0 1 .5-8 5 5 0 0 1 9.6 1.2A3.5 3.5 0 0 1 17 14z"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3"/>',
+    cloud:'<path d="M7 17a4 4 0 0 1 .5-8 5 5 0 0 1 9.6 1.2A3.5 3.5 0 0 1 17 17z"/>',
+    clear:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+    fog:'<path d="M4 9h16M6 13h12M4 17h16"/>'
+  };
+  const kind = c => /snow|flurr|sleet|ice/i.test(c)?'snow':/rain|drizzle|shower|thunder/i.test(c)?'rain':/fog|mist|haze/i.test(c)?'fog':/clear|sunny|fair/i.test(c)?'clear':'cloud';
+  let wx=null;
+  async function loadWeather(){
+    if(demo){ wx={tempF:28,feelsF:18,cond:'Light Snow',windMph:12,windDir:'W',alerts:[{event:'Lake Effect Snow Warning',ends:new Date(Date.now()+8*3600000).toISOString()}]}; }
+    else { try{ const r=await fetch('data/weather.json',{cache:'no-store'}); wx = r.ok ? await r.json() : null; }catch(e){ wx=null; } }
+    renderWeather();
+  }
+  function renderWeather(){
+    const box=$('wxbox');
+    if(!wx || wx.tempF==null){ box.hidden=true; document.body.classList.remove('snowing'); return; }
+    box.hidden=false;
+    const k=kind(wx.cond||'');
+    $('wxIcon').innerHTML=ICONS[k];
+    $('wTemp').textContent=Math.round(wx.tempF)+'°';
+    $('wCond').textContent=wx.cond||'';
+    const bits=[]; if(wx.feelsF!=null && Math.round(wx.feelsF)!==Math.round(wx.tempF)) bits.push('Feels like '+Math.round(wx.feelsF)+'°');
+    if(wx.windMph!=null) bits.push(wx.windMph<1?'Calm':'Wind '+(wx.windDir?wx.windDir+' ':'')+Math.round(wx.windMph)+' mph');
+    bits.push('Fairport'); $('wMore').textContent=bits.join(' · ');
+    const al=(wx.alerts||[])[0], a=$('wAlert');
+    if(al){ a.hidden=false; const end=al.ends?new Date(al.ends):null; a.textContent=al.event.replace(/Lake Effect /,'Lake-effect ')+(end&&!isNaN(end)?' · til '+fmt(end):''); } else a.hidden=true;
+    document.body.classList.toggle('snowing', k==='snow');
+  }
+  (function makeFlakes(){
+    const f=$('flakes'); let seed=7; const rnd=()=>{seed=(seed*9301+49297)%233280; return seed/233280;};
+    for(let i=0;i<34;i++){ const sp=document.createElement('span'); const r=[2,3,3,4][Math.floor(rnd()*4)];
+      sp.style.cssText='left:'+(rnd()*100)+'%;top:'+(rnd()*100)+'%;width:'+r+'px;height:'+r+'px;opacity:'+[0.18,0.25,0.35][Math.floor(rnd()*3)]+';animation-duration:'+(14+rnd()*16)+'s;animation-delay:-'+(rnd()*20)+'s';
+      f.append(sp); }
+  })();
+
   // ---------- Clock, layout, refresh ----------
   function tick(){
     const now=new Date();
@@ -373,9 +442,9 @@ body.tv .foot{font-size:12px}
   $('fsBtn').addEventListener('click',async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} });
   (async()=>{ try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch(e){} })();
 
-  tick(); loadTrains(); loadFreight(); loadCanal();
+  tick(); loadTrains(); loadFreight(); loadCanal(); loadWeather();
   setInterval(tick,1000);
-  setInterval(()=>{ loadTrains(); loadFreight(); loadCanal(); }, REFRESH_MS);
+  setInterval(()=>{ loadTrains(); loadFreight(); loadCanal(); loadWeather(); }, REFRESH_MS);
 }
 </script>
 </body>

@@ -34,7 +34,7 @@ jobs:
           mkdir -p site/data
           cp index.html site/
           # Start from the last published data so boats seen recently are kept
-          for f in amtrak canal boats; do
+          for f in amtrak canal boats weather; do
             curl -sf "https://shortsleaves.github.io/fairport-ny-line/data/$f.json" -o "site/data/$f.json" || true
           done
 
