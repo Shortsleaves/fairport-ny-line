@@ -322,9 +322,78 @@ def traffic():
     save("traffic.json", out)
 
 
+# ---------- ROC arrivals and departures (from rocairport.com's own flight boards) ----------
+def roc_board(kind):
+    """Read rocairport.com/arrivals or /departures. Each row: airline, city, flight number, gate, status, times."""
+    from zoneinfo import ZoneInfo
+    et = ZoneInfo("America/New_York")
+    now_et = NOW.astimezone(et)
+    r = requests.get(f"https://www.rocairport.com/{kind}", headers=UA, timeout=45)
+    r.raise_for_status()
+    html = r.text
+    tag = lambda s: re.sub(r"<[^>]+>", " ", s)
+    clean = lambda s: re.sub(r"\s+", " ", unescape(tag(s))).strip()
+
+    def when(block):
+        # "12/7 6:20pm" (the date sits in its own span); returns ISO time in Eastern
+        m = re.search(r"(\d{1,2})/(\d{1,2})\s+(\d{1,2}):(\d{2})\s*([ap]m)", clean(block), re.I)
+        if not m:
+            return None
+        mo, d, h, mi, ap = int(m[1]), int(m[2]), int(m[3]) % 12, int(m[4]), m[5].lower()
+        h += 12 if ap == "pm" else 0
+        year = now_et.year + (1 if mo < now_et.month - 6 else 0) - (1 if mo > now_et.month + 6 else 0)
+        return datetime(year, mo, d, h, mi, tzinfo=et).isoformat()
+
+    out = []
+    for row in re.split(r'<div class="fl-row"', html)[1:]:
+        row = row.split('<div class="fl-row"')[0]
+        code = re.search(r"airline-logos/([A-Z0-9]{2})\.", row)
+        airline = re.search(r'class="fl-airline">(.*?)</div>', row, re.S)
+        city = re.search(r'class="fl-city">(.*?)</div>', row, re.S)
+        no = re.search(r'class="fl-no">(.*?)</div>', row, re.S)
+        status = re.search(r'class="fl-status">(.*?)</div>', row, re.S)
+        sched = re.search(r'class="fl-scheduled">(.*?)</div>', row, re.S)
+        actual = re.search(r'class="fl-actual">(.*?)</div>', row, re.S)
+        if not (no and city):
+            continue
+        parts = [p.strip() for p in clean(no[1]).split("/")]
+        out.append({
+            "kind": "arrival" if kind == "arrivals" else "departure",
+            "airline": clean(airline[1]) if airline else "",
+            "code": code[1] if code else "",
+            "number": parts[0],
+            "gate": parts[1] if len(parts) > 1 else "",
+            "city": clean(city[1]),
+            "status": clean(status[1]) if status else "",
+            "scheduled": when(sched[1]) if sched else None,
+            "expected": when(actual[1]) if actual else None,
+        })
+    return out
+
+
+def roc():
+    old = load("roc_flights.json")
+    try:
+        flights = roc_board("arrivals") + roc_board("departures")
+        # Keep from an hour ago to six hours ahead; the board shows the next three hours
+        lo, hi = NOW - timedelta(hours=1), NOW + timedelta(hours=6)
+        keep = []
+        for f in flights:
+            t = f["expected"] or f["scheduled"]
+            if t and lo <= datetime.fromisoformat(t) <= hi:
+                keep.append(f)
+        save("roc_flights.json", {"updated": NOW.isoformat(), "flights": keep})
+        print(f"roc: {len(flights)} on the boards, {len(keep)} within the window")
+    except Exception as e:
+        old["error"] = f"{NOW.isoformat()}: {e}"
+        save("roc_flights.json", old)
+        print("roc failed:", e)
+
+
 if __name__ == "__main__":
     amtrak()
     weather()
     canal()
     boats()
     traffic()
+    roc()

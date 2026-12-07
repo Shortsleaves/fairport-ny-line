@@ -1,47 +1,69 @@
-// Plane relay for Rochester's Planes, Trains & Automobiles
-// A Cloudflare Worker (free plan) that fetches live aircraft near Rochester and passes them to the board.
-// The plane feeds don't let other websites read them directly; this adds that permission for the board only.
+// Relay for Rochester's Planes, Trains & Automobiles (a Cloudflare Worker, free plan)
+// Fetches data the board can't read directly and passes it to the board only:
+//   /?lat=..&lon=..&dist=..            live aircraft near Rochester (airplanes.live, adsb.lol backup)
+//   /tomtom/flow/{z}/{x}/{y}.png       TomTom traffic-speed map tiles (needs the TOMTOM_KEY secret)
+//   /tomtom/incidents                  TomTom crashes, jams and closures around Rochester (needs TOMTOM_KEY)
 //
-// Setup: Cloudflare dashboard > Workers & Pages > Create > Worker > name it "plane-relay" > Deploy >
-// Edit code > replace everything with this file > Deploy. Then send the worker's address
-// (like https://plane-relay.<your-name>.workers.dev) so it can be added to the board.
+// Setup: Cloudflare dashboard > Workers & Pages > plane-relay > Edit code > replace everything with this
+// file > Deploy. For TomTom: Settings > Variables and Secrets > Add > type Secret, name TOMTOM_KEY,
+// paste the key from developer.tomtom.com > Deploy. The key stays in Cloudflare, never in the board's code.
 
 const ALLOWED_ORIGIN = 'https://shortsleaves.github.io';   // only the board may use this relay
 const FEEDS = [
   (lat, lon, dist) => `https://api.airplanes.live/v2/point/${lat}/${lon}/${dist}`,
   (lat, lon, dist) => `https://api.adsb.lol/v2/lat/${lat}/lon/${lon}/dist/${dist}`,
 ];
+// Rochester metro box for TomTom incidents: west, south, east, north
+const ROCHESTER_BOX = '-77.95,42.95,-77.20,43.35';
+const INCIDENT_FIELDS = '{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},startTime,from,to,roadNumbers,delay}}}';
+
+const cors = {
+  'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+  'Access-Control-Allow-Methods': 'GET',
+  'Vary': 'Origin',
+};
+const json = (body, status = 200, extra = {}) =>
+  new Response(body, { status, headers: { ...cors, 'Content-Type': 'application/json', ...extra } });
 
 export default {
-  async fetch(request) {
-    const cors = {
-      'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
-      'Access-Control-Allow-Methods': 'GET',
-      'Vary': 'Origin',
-    };
+  async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
+    const url = new URL(request.url);
 
-    // Only numbers near Rochester are accepted, so the relay can't be used for anything else
-    const q = new URL(request.url).searchParams;
-    const lat = Number(q.get('lat') ?? 43.12), lon = Number(q.get('lon') ?? -77.55), dist = Number(q.get('dist') ?? 45);
-    if (!(lat > 42 && lat < 44.5 && lon > -79 && lon < -76 && dist > 0 && dist <= 60)) {
-      return new Response('{"error":"outside the Rochester area"}', { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
+    // ---- TomTom traffic-speed tiles ----
+    const tile = url.pathname.match(/^\/tomtom\/flow\/(\d{1,2})\/(\d+)\/(\d+)\.png$/);
+    if (tile) {
+      if (!env.TOMTOM_KEY) return new Response('no TomTom key', { status: 503, headers: cors });
+      const [, z, x, y] = tile;
+      if (Number(z) < 6 || Number(z) > 16) return new Response('zoom out of range', { status: 400, headers: cors });
+      const r = await fetch(`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/${z}/${x}/${y}.png?tileSize=256&key=${env.TOMTOM_KEY}`,
+        { cf: { cacheTtl: 120, cacheEverything: true } });
+      return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'image/png', 'Cache-Control': 'max-age=120' } });
     }
 
-    // Try each feed in turn; Cloudflare keeps an answer for 10 seconds so several screens share one request
+    // ---- TomTom incidents around Rochester ----
+    if (url.pathname === '/tomtom/incidents') {
+      if (!env.TOMTOM_KEY) return json('{"error":"no TomTom key"}', 503);
+      const r = await fetch(`https://api.tomtom.com/traffic/services/5/incidentDetails?bbox=${ROCHESTER_BOX}&fields=${encodeURIComponent(INCIDENT_FIELDS)}&language=en-US&timeValidityFilter=present&key=${env.TOMTOM_KEY}`,
+        { cf: { cacheTtl: 120, cacheEverything: true } });
+      return json(await r.text(), r.status, { 'Cache-Control': 'max-age=120' });
+    }
+
+    // ---- Live aircraft (only numbers near Rochester are accepted) ----
+    const q = url.searchParams;
+    const lat = Number(q.get('lat') ?? 43.12), lon = Number(q.get('lon') ?? -77.55), dist = Number(q.get('dist') ?? 45);
+    if (!(lat > 42 && lat < 44.5 && lon > -79 && lon < -76 && dist > 0 && dist <= 60)) {
+      return json('{"error":"outside the Rochester area"}', 400);
+    }
     for (const make of FEEDS) {
       try {
         const r = await fetch(make(lat.toFixed(2), lon.toFixed(2), Math.round(dist)), {
           headers: { 'User-Agent': 'rochester-planes-trains-automobiles (personal home board)' },
           cf: { cacheTtl: 10, cacheEverything: true },
         });
-        if (r.ok) {
-          return new Response(await r.text(), {
-            headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'max-age=10' },
-          });
-        }
+        if (r.ok) return json(await r.text(), 200, { 'Cache-Control': 'max-age=10' });
       } catch (e) { /* try the next feed */ }
     }
-    return new Response('{"error":"plane feeds not reachable"}', { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
+    return json('{"error":"plane feeds not reachable"}', 502);
   },
 };
