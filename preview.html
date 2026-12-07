@@ -122,6 +122,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .flap span{background:var(--deep);color:var(--ink);border-radius:3px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #000}
 .flap span.hot{color:var(--redtxt)}
 .flap span.ok{color:#9fd0a9}
+.flap span.shut{color:#ff8a7a;font-weight:700}
 .flap span.cx{color:#f4a98f;text-decoration:line-through}
 @media (max-width:520px){body:not(.tv) .flap,body:not(.tv) .flaphead{grid-template-columns:58px minmax(0,1fr)}body:not(.tv) .flap>span:nth-child(n+3),body:not(.tv) .flaphead>span:nth-child(n+3){grid-column:1/-1}body:not(.tv) .flap{margin-bottom:4px}}
 .flaphead{display:grid;grid-template-columns:58px 84px minmax(0,1fr) 190px;gap:3px;font-size:10px;letter-spacing:1px;color:var(--tan)}
@@ -235,7 +236,11 @@ body.tv .bar{display:none}
           <div><div class="h1 disp" id="nName">Loading…</div><div class="nsub" id="nSub">Checking the live Amtrak feed</div></div>
           <div style="text-align:right"><div class="count mono" id="nCount"></div><span class="pill" id="nPill" hidden></span></div>
         </div>
-        <div class="rows mono" id="rows"></div>
+      </div>
+      <div class="tk">
+        <div class="phead"><span class="ey mono">AMTRAK THROUGH FAIRPORT · NEXT 3 HOURS</span><span class="note" id="tFeedNote"></span></div>
+        <div class="flaphead mono"><span>PASSES</span><span>TRAIN</span><span>TO</span><span>STATUS</span></div>
+        <div class="col mono" id="rows" style="gap:3px"></div>
         <div class="phead" style="margin-top:2px"><span class="ey mono">NEXT 3 HOURS <button type="button" class="info" id="tInfoBtn" aria-expanded="false" title="What these numbers mean">i</button></span><span class="note" id="tTotal"></span></div>
         <div class="note" id="tInfo" hidden>Amtrak trains due past Fairport in the next 3 hours, from the live Amtrak feed. Times past Fairport are estimates from Rochester station times. Miles are how far the train is from Fairport right now.</div>
         <div class="fields" id="tFields"></div>
@@ -285,15 +290,16 @@ body.tv .bar{display:none}
     </div>
     <div class="col">
       <div class="tk">
-        <div class="phead"><span class="ey mono">NEAR PERINTON · ROADS</span><span class="note" id="aNote">511NY</span></div>
+        <div class="phead"><span class="ey mono" id="aEy">NEAR PERINTON · ROADS</span><span class="note" id="aNote">511NY</span></div>
         <div class="big">
           <div><div class="h1 disp" id="aName">Waiting on the 511NY key</div><div class="nsub" id="aSub2">Crashes, closures and roadwork within 10 miles of home show here, closest first, once the 511NY key is added.</div></div>
           <div class="count mono" id="aDist"></div>
         </div>
       </div>
       <div class="tk" id="aMore" hidden>
-        <div class="phead"><span class="ey mono">ALSO NEARBY</span><span class="note" id="aCount"></span></div>
-        <div class="rows" id="aRows"></div>
+        <div class="phead"><span class="ey mono">ROAD NOTICES · WITHIN 10 MILES</span><span class="note" id="aCount"></span></div>
+        <div class="flaphead mono"><span>POSTED</span><span>NOTICE</span><span>ROAD</span><span>DISTANCE</span></div>
+        <div class="col mono" id="aRows" style="gap:3px"></div>
         <div class="phead" style="margin-top:2px"><span class="ey mono">WITHIN 10 MILES <button type="button" class="info" id="aInfoBtn" aria-expanded="false" title="What these numbers mean">i</button></span><span class="note" id="aTotal"></span></div>
         <div class="note" id="aInfo" hidden>Road notices from 511NY and TomTom within 10 miles of the center of Perinton; one that both report counts once. Colored roads on the map show TomTom traffic speed: green moving, orange slow, red stopped. Square red pins and solid red lines are closed roads. "Adds X min" is TomTom's estimate of the extra drive time. Each notice counts once. Miles are from the center of Perinton; time is how long ago it was posted.</div>
         <div class="fields" id="aFields"></div>
@@ -439,7 +445,7 @@ body.tv .bar{display:none}
   let current = null, shownAt = 0, holdUntil = 0, rotateAt = 0, why = '';
   const triggers = {trains:null, planes:null, autos:null};   // text when something is happening near home
   // On the TV the right column has a fixed height: drop rows from the bottom (never the picked one) until it fits
-  const ROWBOX={planes:'flaps', autos:'aRows'};
+  const ROWBOX={planes:'flaps', trains:'rows', autos:'aRows'};
   function fitCol(tab){
     if(!document.body.classList.contains('tv') || !ROWBOX[tab] || $('v-'+tab).hidden) return;
     const col=$('v-'+tab).querySelector('.col:last-child'), box=$(ROWBOX[tab]); if(!col||!box) return;
@@ -456,7 +462,7 @@ body.tv .bar{display:none}
       $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.tab===tab?'true':'false'));
       document.body.classList.remove('t-planes','t-trains','t-autos'); document.body.classList.add('t-'+tab);
       current=tab; shownAt=Date.now(); showCam(tab, camPick[tab]); setTimeout(()=>drawMap(tab),60);
-      try{ if(tab==='planes') renderPlanes(); else if(tab==='autos') renderTraffic(); }catch(e){}   // data may not be loaded yet on the first tab
+      try{ if(tab==='planes') renderPlanes(); else if(tab==='trains') renderTrains(); else if(tab==='autos') renderTraffic(); }catch(e){}   // data may not be loaded yet on the first tab
     }
     why = reason || '';
   }
@@ -504,8 +510,9 @@ body.tv .bar{display:none}
     }catch(e){ $('err').hidden=false; $('err').textContent='Can\'t reach the Amtrak feed ('+e.message+'). Trying again every minute.'; }
     renderTrains(); if(current==='trains') drawMap('trains');
   }
+  let trainPick=null;
   function renderTrains(){
-    const now=new Date(), list=trains.slice().sort((a,b)=>a.when-b.when).filter(x=>x.when.getTime()>now.getTime()-60000), next=list[0];
+    const now=new Date(), list=trains.slice().sort((a,b)=>a.when-b.when).filter(x=>x.when.getTime()>now.getTime()-60000), first=list[0], next=list.find(x=>x.num===trainPick)||first;
     triggers.trains=null;
     if(!next){ $('nName').textContent=lastFetch?'No trains coming':'Not connected'; $('nSub').textContent=lastFetch?'No Amtrak trains past Fairport in the feed right now':'Waiting for the Amtrak feed'; $('nCount').textContent=''; $('nPill').hidden=true; }
     else {
@@ -514,18 +521,25 @@ body.tv .bar{display:none}
       $('nSub').textContent='Train '+next.num+' · '+(next.east?'Eastbound':'Westbound')+(nd!==null?' · '+(nd<10?nd.toFixed(1):Math.round(nd))+' mi away':'')+' · passes ~'+fmt(next.when);
       const mins=Math.ceil((next.when-now)/60000), c=$('nCount'); c.textContent='';
       if(mins<=0) c.textContent='NOW'; else if(mins<120){ c.append(String(mins)); const s=document.createElement('small'); s.textContent=' MIN'; c.append(s); } else c.textContent=(mins/60).toFixed(1).replace('.0','')+'h';
-      if(mins<=TRAIN_SOON_MIN) triggers.trains='TRAINS FIRST · AMTRAK '+next.num+(mins<=0?' PASSING NOW':' IN '+mins+' MIN');
+      const fm=first?Math.ceil((first.when-now)/60000):99; if(fm<=TRAIN_SOON_MIN) triggers.trains='TRAINS FIRST · AMTRAK '+first.num+(fm<=0?' PASSING NOW':' IN '+fm+' MIN');
       const p=$('nPill'); if(next.late===null) p.hidden=true; else { p.hidden=false; p.className='pill'+(next.late<=5?' ok':''); p.textContent=next.late<=0?'On time':next.late<=5?'+'+next.late+' min':next.late+' min late'; }
     }
     const rows=$('rows'); rows.textContent='';
-    for(const x of list.slice(1,3)){ const r=document.createElement('div'); r.className='row'; [fmtShort(x.when), x.num+' '+shortName(x.name)+' → '+shortDest(x.dest)].forEach(v=>{const s=document.createElement('span'); s.textContent=v; r.append(s);}); const s=document.createElement('span'), xd=(isFinite(x.lat)&&x.lat)?Math.round(miles(x,FAIRPORT))+' MI · ':''; if(x.late&&x.late>5){s.textContent=xd+x.late+' MIN LATE'; s.className='late';} else s.textContent=xd+'ON TIME'; r.append(s); rows.append(r); }
-    rows.hidden=list.length<2;
+    for(const x of list.slice(0,7)){
+      const r=document.createElement('div'); r.className='flap'+(x===next?' sel':''); r.title='Show on the map';
+      r.addEventListener('click',()=>{ trainPick=x.num; renderTrains(); if(current==='trains') drawMap('trains'); });
+      const xd=(isFinite(x.lat)&&x.lat)?Math.round(miles(x,FAIRPORT))+' MI · ':'', late=x.late&&x.late>5;
+      [fmtShort(x.when), x.num+' '+shortName(x.name).toUpperCase(), (x.east?'EAST → ':'WEST → ')+(shortDest(x.dest)||'').toUpperCase(), xd+(late?x.late+' MIN LATE':'ON TIME')].forEach((v,i)=>{ const sp=document.createElement('span'); sp.textContent=v; if(i===3) sp.className=late?'hot':'ok'; r.append(sp); });
+      rows.append(r);
+    }
+    if(!list.length) rows.innerHTML='<div class="note">'+(lastFetch?'No Amtrak trains past Fairport in the next few hours':'Waiting for the Amtrak feed')+'</div>';
     // Counts that add up: eastbound + westbound = trains due in the next 3 hours
     const soon=list.filter(x=>x.when.getTime()<now.getTime()+3*3600000), eb=soon.filter(x=>x.east).length;
     const tf=$('tFields'); tf.textContent='';
     [['Eastbound',eb],['Westbound',soon.length-eb]].forEach(([l,v])=>{ const sp=document.createElement('span'); sp.append(l+' '); const b=document.createElement('b'); b.textContent=v; sp.append(b); tf.append(sp); });
     $('tTotal').textContent=soon.length+(soon.length===1?' train':' trains');
     nextTrain=next||null;
+    fitCol('trains');
   }
 
   // ---------- Freight and canal (short versions of the live board) ----------
@@ -929,7 +943,7 @@ body.tv .bar{display:none}
     renderTraffic(); if(current==='autos') drawMap('autos');
   }
   // TomTom (through the relay, which holds the key): crashes, jams and closures around Rochester
-  let ttEvents=null, autoTop=null;
+  let ttEvents=null, autoTop=null, autoPick=null;
   const TT_WORD = {1:'Crash',2:'Fog',3:'Hazard',4:'Rain',5:'Ice',6:'Jam',7:'Lane closed',8:'Closure',9:'Roadwork',10:'Wind',11:'Flooding',14:'Disabled vehicle'};
   async function loadTomTom(){
     if(demo || !PLANE_RELAY) return;
@@ -961,17 +975,26 @@ body.tv .bar{display:none}
     const ev=merged.slice().sort((a,b)=>a.miles-b.miles);
     // Crashes and closures first, then the rest
     const urgent=ev.filter(e=>/Crash|Closure|Disabled/.test(evWord(e))), rest=ev.filter(e=>!urgent.includes(e)), list=urgent.concat(rest);
-    const top=list[0]; autoTop=top||null;
-    if(!top){ $('aName').textContent='Roads are clear'; $('aSub2').textContent='No crashes, closures or roadwork within 10 miles of home'; $('aDist').textContent=''; $('aMore').hidden=true; }
+    const keyOf=e=>evWord(e)+'|'+(e.road||'')+'|'+(+e.lat).toFixed(3)+'|'+(+e.lon).toFixed(3);
+    const top=list.find(e=>keyOf(e)===autoPick) || list[0]; autoTop=top||null;
+    if(!top){ $('aEy').textContent='NEAR PERINTON · ROADS'; $('aName').textContent='Roads are clear'; $('aSub2').textContent='No crashes, closures or roadwork within 10 miles of home'; $('aDist').textContent=''; $('aMore').hidden=true; }
     else {
+      $('aEy').textContent=(top===list[0]&&!autoPick?'CLOSEST · ':'PICKED · ')+(/Closure|Crash/.test(evWord(top))?'ROAD '+evWord(top).toUpperCase():'TRAFFIC');
       $('aName').textContent=evWord(top)+' · '+roadOf(top);
       const rp=top.reported?new Date(top.reported):null;
       $('aSub2').textContent=[detailOf(top), rp&&!isNaN(rp)?'posted '+fmt(rp):''].filter(Boolean).join(' · ');
       $('aDist').textContent=top.miles<10?top.miles.toFixed(1)+' MI':Math.round(top.miles)+' MI';
       const rows=$('aRows'); rows.textContent='';
       const ago=e=>{ const m=e.reported?Math.round((Date.now()-new Date(e.reported))/60000):null; return m===null||isNaN(m)?'':m<60?' · '+m+' MIN AGO':m<1440?' · '+Math.round(m/60)+'H AGO':' · '+Math.round(m/1440)+'D AGO'; };
-      for(const e of list.slice(1,4)){ const r=document.createElement('div'); r.className='arow'; [roadOf(e), evWord(e), e.miles.toFixed(1)+' MI'+ago(e)].forEach((v,k)=>{const s=document.createElement('span'); s.textContent=v; if(k===1&&v==='Closure') s.className='shut'; r.append(s);}); rows.append(r);
-        const d=detailOf(e); if(d){ const dl=document.createElement('div'); dl.className='adet'; dl.textContent=d; dl.title=d; rows.append(dl); } }
+      const posted=e=>{ const d=e.reported?new Date(e.reported):null; if(!d||isNaN(d)) return '—'; return (Date.now()-d<20*3600000)?fmtShort(d):d.toLocaleDateString('en-US',{month:'short',day:'numeric'}).toUpperCase(); };
+      const SHORT={'Disabled vehicle':'DISABLED','Lane closed':'LANE CLOSED'};
+      for(const e of list.slice(0,7)){
+        const r=document.createElement('div'); r.className='flap'+(e===top?' sel':''); r.title='Show on the map';
+        r.addEventListener('click',()=>{ autoPick=keyOf(e); renderTraffic(); if(current==='autos') drawMap('autos'); });
+        const w=evWord(e), place=[roadOf(e), e.desc&&/ to /.test(e.desc)?e.desc.split(' · ').find(x=>/ to /.test(x)):''].filter(Boolean).join(' · ');
+        [posted(e), SHORT[w]||w.toUpperCase(), place.toUpperCase(), e.miles.toFixed(1)+' MI'+ago(e)].forEach((v,i)=>{ const sp=document.createElement('span'); sp.textContent=v; if(i===1) sp.className=/Closure|Crash/.test(w)?'shut':/Jam|Lane|Disabled/.test(w)?'hot':''; r.append(sp); });
+        rows.append(r);
+      }
       $('aMore').hidden=list.length<1; $('aCount').textContent='';
     }
     $('aNote').textContent=[ny.length||(traffic&&!traffic.note)?'511NY':'', ttEvents?'TomTom':''].filter(Boolean).join(' · ')+(traffic&&traffic.updated&&!demo?' · '+fmt(new Date(traffic.updated)):'');
