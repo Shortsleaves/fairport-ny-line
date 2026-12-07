@@ -462,7 +462,7 @@ body.tv .bar{display:none}
     bigTimer=setTimeout(closeCam,120000);
   }
   for(const b of ['tCam','pCam','aCam']) $(b).addEventListener('click',e=>{ const el=$(b); if(el.classList.contains('big')) closeCam(); else openCam(el); });
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeCam(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape' && bigCam){ closeCam(); e.preventDefault(); } });
   for(const board in CAMS){
     CAMS[board].forEach((c,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=c.tab; b.title=c.name; b.addEventListener('click',()=>showCam(board,i)); $(sub[board]).append(b); });
   }
@@ -1123,7 +1123,7 @@ body.tv .bar{display:none}
   setTV(params.get('view')==='tv' || (params.get('view')!=='phone' && autoTV()));
   addEventListener('resize',()=>{ if(!params.get('view')) setTV(autoTV()); else fit(); });
   $('tvBtn').addEventListener('click',()=>setTV(true));
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!bigCam&&document.body.classList.contains('tv')&&!params.get('view')) setTV(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.defaultPrevented&&document.body.classList.contains('tv')&&!params.get('view')) setTV(false); });
   $('fsBtn').addEventListener('click',async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} });
   // Full screen by default on computers and TVs (not phones or tablets). Browsers only allow it after a click
   // or key press, so the first one anywhere on the page switches it on. On the Pi, Chrome's kiosk mode does it at start.
