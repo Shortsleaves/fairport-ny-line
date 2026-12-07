@@ -106,7 +106,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .late{color:var(--red)}
 .line2{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-top:1px dashed #b9a988;padding-top:5px}
-.tk.duo{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:5px;align-items:baseline;padding:9px 16px}
+.tk.duo{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:5px;align-items:baseline;padding:6px 16px}
 .tk.duo .line2{border-top:0;padding-top:0}
 .line2 span:last-child{text-align:right}
 .arow{display:grid;grid-template-columns:minmax(0,1fr) auto 150px;gap:10px;font-size:13px}
@@ -840,10 +840,10 @@ body.tv .bar{display:none}
   const pin = (mm,lat,lon,txt,cls) => addMarker(mm,lat,lon,'<span class="pin '+(cls||'')+'"><i></i>'+(txt||'')+'</span>');
   const glyph = (mm,lat,lon,svg,rot) => addMarker(mm,lat,lon,'<div style="width:34px;height:34px;transform:rotate('+(rot||0)+'deg)">'+svg+'</div>',5);
   function setRoute(mm, pts){ const src=mm.m.getSource('route'); if(src) src.setData({type:'FeatureCollection',features:pts.length?[{type:'Feature',geometry:{type:'LineString',coordinates:pts.map(p=>[p.lon,p.lat])}}]:[]}); }
-  function fitMap(mm, pts, maxZoom){
+  function fitMap(mm, pts, maxZoom, pad){
     if(pts.length<2){ mm.m.jumpTo({center:[pts[0].lon,pts[0].lat], zoom:maxZoom||11}); return; }
     const lons=pts.map(p=>p.lon), lats=pts.map(p=>p.lat);
-    mm.m.fitBounds([[Math.min(...lons),Math.min(...lats)],[Math.max(...lons),Math.max(...lats)]],{padding:{top:30,bottom:44,left:30,right:30},maxZoom:maxZoom||12,duration:0});
+    mm.m.fitBounds([[Math.min(...lons),Math.min(...lats)],[Math.max(...lons),Math.max(...lats)]],{padding:pad||{top:30,bottom:44,left:30,right:30},maxZoom:maxZoom||12,duration:0});
   }
   async function drawMap(board){
     const box=$(mapEl[board]);
@@ -900,7 +900,7 @@ body.tv .bar{display:none}
       if(cs) cs.setData({type:'FeatureCollection',features:shut.map(e=>({type:'Feature',geometry:{type:'LineString',coordinates:e.line}}))});
       for(const e of ev) pin(mm,e.lat,e.lon,evWord(e).toUpperCase()+(e.road&&e.road!=='Road'?' · '+e.road.toUpperCase():''),evWord(e)==='Closure'?'closed':'hot');
       if((!traffic||traffic.note) && !(ttEvents&&ttEvents.length)){ mm.label.textContent='Crashes and closures show here once the 511NY or TomTom key is in'; mm.m.fitBounds([[-77.80,43.02],[-77.36,43.28]],{duration:0}); }
-      else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const top=autoTop||ev.slice().sort((a,b)=>a.miles-b.miles)[0]; fitMap(mm,top?[HOME,top]:[HOME],14); }
+      else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const top=autoTop||ev.slice().sort((a,b)=>a.miles-b.miles)[0]; fitMap(mm,top?[HOME,top]:[HOME],14,{top:40,bottom:60,left:60,right:150}); }
     }
   }
   async function loadBoats(){
