@@ -114,6 +114,8 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .arow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arow span:last-child{text-align:right;font-family:'IBM Plex Mono',monospace}
 .pin.hot i{background:var(--red)}
+.tico{position:relative;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.tarrow{position:absolute;top:-8px;width:16px;height:16px;border-radius:50%;background:#c8102e;border:1.5px solid #fff;display:flex;align-items:center;justify-content:center}
 .past{display:flex;flex-direction:column;align-items:center;opacity:.8}
 .pastic{width:22px;height:22px}.pastic svg{width:100%;height:100%}
 .past span{font:600 9.5px 'IBM Plex Mono',monospace;color:#183229;white-space:nowrap;text-shadow:0 0 3px #ece3cc,0 0 3px #ece3cc}
@@ -500,7 +502,7 @@ body.tv .bar{display:none}
     if(east){ const dep=t(roc.dep||roc.schDep||roc.arr||roc.schArr); when=dep&&new Date(dep.getTime()+EAST_MIN*60000); if(roc.dep&&roc.schDep) late=Math.round((t(roc.dep)-t(roc.schDep))/60000); }
     else { const arr=t(roc.arr||roc.schArr||roc.dep||roc.schDep); when=arr&&new Date(arr.getTime()-WEST_MIN*60000); if(roc.arr&&roc.schArr) late=Math.round((t(roc.arr)-t(roc.schArr))/60000); }
     if(!when||isNaN(when)) return null;
-    return {num:String(tr.trainNum||''), name:tr.routeName, dest:tr.destName, east, when, late, lat:+tr.lat, lon:+tr.lon, stops:st.map(s=>s.code), origCode:tr.origCode, destCode:tr.destCode, origName:tr.origName};
+    return {num:String(tr.trainNum||''), name:tr.routeName, dest:tr.destName, east, when, late, lat:+tr.lat, lon:+tr.lon, stops:st.map(s=>s.code), origCode:tr.origCode, destCode:tr.destCode, origName:tr.origName, heading:tr.heading||''};
   }
   async function loadTrains(){
     if(demo){ const n=Date.now(), m=x=>new Date(n+x*60000); trains=[{num:'48',name:'Lake Shore Limited',dest:'New York',origName:'Chicago',east:true,when:m(3),late:12,lat:43.105,lon:-77.50,stops:['CHI','BUF','ROC','SYR','ALB','NYP'],origCode:'CHI',destCode:'NYP'},{num:'64',name:'Maple Leaf',dest:'New York',east:true,when:m(205),late:0,lat:43.09,lon:-79.05},{num:'281',name:'Empire Service',dest:'Niagara Falls',east:false,when:m(424),late:0,lat:42.65,lon:-73.75}]; lastFetch=new Date(); renderTrains(); if(current==='trains') drawMap('trains'); return; }
@@ -746,7 +748,15 @@ body.tv .bar{display:none}
   const PLANE_PATH = 'M16 1.5c1.1 0 1.9 1.2 1.9 3V11l2.3 1.3V10.6c0-.5.4-.8.8-.8s.8.3.8.8v2.6L29.5 18c.3.2.5.5.5.9v1.4c0 .4-.4.6-.7.5L17.9 17.4v7.1l3.6 2.7c.2.2.3.4.3.6v1.1c0 .3-.3.5-.6.4L16 27.9l-5.2 1.4c-.3.1-.6-.1-.6-.4v-1.1c0-.2.1-.4.3-.6l3.6-2.7v-7.1L2.7 20.8c-.3.1-.7-.1-.7-.5v-1.4c0-.4.2-.7.5-.9l7.7-4.8v-2.6c0-.5.4-.8.8-.8s.8.3.8.8v1.7L14.1 11V4.5c0-1.8.8-3 1.9-3z';
   const PLANE_SVG = '<svg viewBox="0 0 32 32" width="34" height="34"><path d="'+PLANE_PATH+'" fill="#d9583b" stroke="#13283a" stroke-width="1.2" stroke-linejoin="round"/></svg>';
   const SMALL_PLANE = c => '<svg viewBox="0 0 32 32" width="16" height="16"><path d="'+PLANE_PATH+'" fill="'+c+'" stroke="#f3ead8" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-  const TRAIN_SVG = '<svg viewBox="0 0 28 28" width="28" height="28"><rect x="3" y="8" width="22" height="11" rx="4" fill="#d9583b" stroke="#13283a" stroke-width="2"/><circle cx="9" cy="21" r="2.2" fill="#13283a"/><circle cx="19" cy="21" r="2.2" fill="#13283a"/></svg>';
+  const LOCO_SVG = '<svg viewBox="0 0 48 24" width="48" height="24"><path d="M3 5h29c6 0 10 3 13 9v4H3z" fill="#cfd3d8" stroke="#1c2a36" stroke-width="1.6" stroke-linejoin="round"/><path d="M33 7h3c3 0 5 2 7 6h-10z" fill="#1c2a36"/><rect x="6" y="8" width="5" height="4" rx="1" fill="#1c2a36"/><rect x="14" y="8" width="5" height="4" rx="1" fill="#1c2a36"/><rect x="22" y="8" width="5" height="4" rx="1" fill="#1c2a36"/><path d="M3 14h42v1.6H3z" fill="#c8102e"/><path d="M3 15.6h42v1.2H3z" fill="#fff"/><path d="M3 16.8h42V18H3z" fill="#1f4e8c"/><rect x="2" y="18" width="44" height="2" fill="#1c2a36"/><circle cx="10" cy="21" r="2.3" fill="#1c2a36"/><circle cx="17" cy="21" r="2.3" fill="#1c2a36"/><circle cx="31" cy="21" r="2.3" fill="#1c2a36"/><circle cx="38" cy="21" r="2.3" fill="#1c2a36"/></svg>';
+  const HEAD_DEG = {N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315};
+  // A train on the map: the engine faces the way it's going, with an arrow badge pointing in its compass direction
+  function trainIcon(x, small){
+    let deg=HEAD_DEG[(x.heading||'').toUpperCase()]; if(deg===undefined) deg=x.east?90:270;
+    const west=deg>180, w=small?32:48;
+    return '<div class="tico" style="width:'+w+'px"><div style="transform:scaleX('+(west?-1:1)+');line-height:0">'+LOCO_SVG.replace('width="48" height="24"','width="'+w+'" height="'+(w/2)+'"')+'</div>'
+      +'<span class="tarrow" style="'+(west?'left':'right')+':-9px;transform:rotate('+deg+'deg)"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M6 1l4 7H7v3H5V8H2z" fill="#fff"/></svg></span></div>';
+  }
   // Maps: OpenFreeMap (free, no key, no limits) drawn by MapLibre, restyled per tab as a clean paper map.
   const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
   const MAP_PAL = {
@@ -884,11 +894,11 @@ body.tv .bar{display:none}
       const pts=(S&&t.stops||[]).map(c=>S[c]).filter(Boolean);
       const has=isFinite(t.lat)&&isFinite(t.lon)&&t.lat;
       if(pts.length>=2){ setRoute(mm,pts); const a=S[t.origCode]||pts[0], b=S[t.destCode]||pts[pts.length-1]; pin(mm,a.lat,a.lon,(a.name||t.origCode||'').toUpperCase()); pin(mm,b.lat,b.lon,(b.name||t.destCode||'').toUpperCase()); }
-      if(has) glyph(mm,t.lat,t.lon,TRAIN_SVG,0);
+      if(has) addMarker(mm,t.lat,t.lon,trainIcon(t,false),5);
       // Trains that already went through Fairport and are still on their way: smaller, faded, with number and destination
       const gone=(trains||[]).filter(x=>x!==t && x.when<new Date() && isFinite(x.lat) && x.lat && isFinite(x.lon));
       for(const x of gone){ const to=((S&&S[x.destCode]&&S[x.destCode].name)||shortDest(x.dest)||x.destCode||'').toUpperCase();
-        addMarker(mm,x.lat,x.lon,'<div class="past"><div class="pastic">'+TRAIN_SVG+'</div><span>'+x.num+' → '+to.replace(/[<&]/g,'')+'</span></div>',4); }
+        addMarker(mm,x.lat,x.lon,'<div class="past">'+trainIcon(x,true)+'<span>'+x.num+' → '+to.replace(/[<&]/g,'')+'</span></div>',4); }
       const from=(S&&S[t.origCode]&&S[t.origCode].name)||t.origName||t.origCode||'', to=(S&&S[t.destCode]&&S[t.destCode].name)||shortDest(t.dest)||t.destCode||'';
       mm.label.textContent='Amtrak '+t.num+(from&&to?' · '+from+' → '+to:'')+(has?' · '+(miles(t,HOME)<10?miles(t,HOME).toFixed(1):Math.round(miles(t,HOME)))+' mi away':' · not in the feed yet');
       if(gone.length) mm.label.textContent+=' · '+gone.length+' more running';
