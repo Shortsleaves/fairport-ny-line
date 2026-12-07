@@ -582,7 +582,7 @@ body.tv .bar{display:none}
     if(demo) j=demoRoc();
     else { try{ const r=await fetch('data/roc_flights.json',{cache:'no-store'}); j=r.ok?await r.json():null; }catch(e){} }
     if(j&&j.flights){ rocFlights=j.flights; rocAt=j.updated?new Date(j.updated):null; }
-    renderPlanes();
+    renderPlanes(); loadEnroute();
   }
   // Cities on ROC's boards -> airport and position, so the map uses ROC's own word for where a flight is from or going
   // (positions from memory; close enough to draw the line on the map)
@@ -599,7 +599,25 @@ body.tv .bar{display:none}
   const cityAirport = city => { const c=(city||'').toLowerCase(); const hit=CITY_AP.find(([k])=>c.includes(k)); return hit?{iata:hit[1],lat:hit[2],lon:hit[3]}:null; };
   const fTime = f => new Date(f.expected||f.scheduled);
   const isCx = f => /cancel/i.test(f.status||'');
-  function liveFor(f){
+  // ROC flights still far away: the relay finds them by call sign anywhere they're flying (every 2 minutes)
+  const enroute={}, learned={};
+  const fKey = f => f.code+f.number+f.kind;
+  async function loadEnroute(){
+    if(demo || !PLANE_RELAY) return;
+    const now=Date.now();
+    const want=rocFlights.filter(f=>!isCx(f) && (f.kind==='arrival'
+        ? !/arriv|landed/i.test(f.status||'') && fTime(f).getTime()<now+3*3600000 && fTime(f).getTime()>now-15*60000
+        : /depart/i.test(f.status||'') && fTime(f).getTime()>now-90*60000)).filter(f=>!localFor(f));
+    for(const f of want.slice(0,12)){
+      const k=fKey(f), num=String(f.number), cands=(learned[f.code+num]?[learned[f.code+num]]:(CALLSIGNS[f.code]||[]).map(p=>p+num)).slice(0,6);
+      if(!cands.length) continue;
+      try{ const r=await fetch(PLANE_RELAY+'callsign?cs='+cands.join(','),{cache:'no-store'}); if(!r.ok) continue; const j=await r.json();
+        if(j.cs && j.ac && j.ac.length){ learned[f.code+num]=j.cs; enroute[k]={p:j.ac[0], at:Date.now()}; } else delete enroute[k]; }catch(e){}
+    }
+    renderPlanes();
+  }
+  function liveFor(f){ const l=localFor(f); if(l) return l; const e=enroute[fKey(f)]; return e && Date.now()-e.at<5*60000 ? e.p : null; }
+  function localFor(f){
     const pre=CALLSIGNS[f.code]||null, num=String(f.number);
     const hits=planes.filter(p=>{ const m=(p.flight||'').trim().match(/^([A-Z]{3})(\d+)[A-Z]?$/); return m && m[2]===num && (!pre || pre.includes(m[1])); });
     return hits.sort((a,b)=>miles(a,ROC)-miles(b,ROC))[0]||null;
@@ -989,6 +1007,7 @@ body.tv .bar{display:none}
   setInterval(loadPlanes, PLANE_MS);
   setInterval(loadTen, 30*60000);
   setInterval(loadTomTom, 5*60000);
+  setInterval(loadEnroute, 2*60000);
 }
 </script>
 </body>

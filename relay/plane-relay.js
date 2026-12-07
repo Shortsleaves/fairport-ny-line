@@ -3,6 +3,7 @@
 //   /?lat=..&lon=..&dist=..            live aircraft near Rochester (airplanes.live, adsb.lol backup)
 //   /tomtom/flow/{z}/{x}/{y}.png       TomTom traffic-speed map tiles (needs the TOMTOM_KEY secret)
 //   /tomtom/incidents                  TomTom crashes, jams and closures around Rochester (needs TOMTOM_KEY)
+//   /callsign?cs=RPA3470,UAL3470       find a flight by call sign anywhere it's flying
 //
 // Setup: Cloudflare dashboard > Workers & Pages > plane-relay > Edit code > replace everything with this
 // file > Deploy. For TomTom: Settings > Variables and Secrets > Add > type Secret, name TOMTOM_KEY,
@@ -47,6 +48,28 @@ export default {
       const r = await fetch(`https://api.tomtom.com/traffic/services/5/incidentDetails?bbox=${ROCHESTER_BOX}&fields=${encodeURIComponent(INCIDENT_FIELDS)}&language=en-US&timeValidityFilter=present&key=${env.TOMTOM_KEY}`,
         { cf: { cacheTtl: 120, cacheEverything: true } });
       return json(await r.text(), r.status, { 'Cache-Control': 'max-age=120' });
+    }
+
+    // ---- Find flights by call sign anywhere they're flying (for ROC flights still far away) ----
+    // /callsign?cs=RPA3470,UAL3470  -> the first one found in the air, or {"ac":[]}
+    if (url.pathname === '/callsign') {
+      const list = (url.searchParams.get('cs') || '').toUpperCase().split(',').filter(c => /^[A-Z]{3}\d{1,4}[A-Z]?$/.test(c)).slice(0, 6);
+      for (const cs of list) {
+        for (const base of ['https://api.adsb.lol/v2/callsign/', 'https://api.airplanes.live/v2/callsign/']) {
+          try {
+            const r = await fetch(base + cs, {
+              headers: { 'User-Agent': 'rochester-planes-trains-automobiles (personal home board)' },
+              cf: { cacheTtl: 30, cacheEverything: true },
+            });
+            if (!r.ok) continue;
+            const j = await r.json();
+            const ac = (j.ac || j.aircraft || []).filter(a => typeof a.lat === 'number');
+            if (ac.length) return json(JSON.stringify({ cs, ac }), 200, { 'Cache-Control': 'max-age=30' });
+            break;   // this feed answered and the call sign isn't flying; try the next call sign
+          } catch (e) { /* try the other feed */ }
+        }
+      }
+      return json('{"ac":[]}', 200, { 'Cache-Control': 'max-age=30' });
     }
 
     // ---- Live aircraft (only numbers near Rochester are accepted) ----
