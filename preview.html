@@ -309,7 +309,7 @@ body.tv .bar{display:none}
     <button type="button" id="fsBtn">Full screen</button>
   </div>
 
-  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), routes from <a href="https://www.adsbdb.com">adsbdb</a>. Maps: <a href="https://openfreemap.org">OpenFreeMap</a>, OpenStreetMap. Roads: 511NY, traffic &copy; <a href="https://www.tomtom.com">TomTom</a>. Cameras: NYSDOT, <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, Fairport village cameras, <a href="https://www.rocairport.com/webcam">ROC Airport</a>.</div>
+  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), routes from <a href="https://www.adsbdb.com">adsbdb</a>. Maps: <a href="https://openfreemap.org">OpenFreeMap</a>, OpenStreetMap. Roads: 511NY, traffic &copy; <a href="https://www.tomtom.com">TomTom</a>. Cameras: NYSDOT, <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, <a href="https://www.rocairport.com/webcam">ROC Airport</a>.</div>
 </div>
 
 <script>
@@ -355,10 +355,11 @@ body.tv .bar{display:none}
   const BRIDGE = {tab:'DOUGLASS-ANTHONY BR', kind:'hls', name:'Frederick Douglass-Susan B. Anthony Bridge, NYSDOT camera', src:'https://s53.nysdot.skyvdn.com/rtplive/R4_021/playlist.m3u8'};
   const CAMS = {
     trains:[
-      {tab:'FAIRPORT WEST',    kind:'live', name:'Fairport train camera, West view, Virtual Railfan', src:'https://www.youtube.com/embed/XWxyuL9dctA?autoplay=1&mute=1&playsinline=1&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1', yt:true},
-      {tab:'CANAL E. OF MAIN', kind:'live', name:'Canal East of Main St.', src:DACAST+'fbf185696c4ba6f19088612ccb3c739a'},
-      {tab:'WETLANDS EAST',    kind:'live', name:'Fairport Wetlands East', src:DACAST+'eff00ae1-7c37-db39-c4ff-333bd09a485b'},
-      {tab:'LIFT BRIDGE WEST', kind:'live', name:'Liftbridge Lane West / Festival Site', src:DACAST+'d6a02d692c823e05d21f1ef4f171a6f1'}
+      {tab:'FAIRPORT WEST',    kind:'live', name:'Fairport train camera, West view, Virtual Railfan', src:'https://www.youtube.com/embed/XWxyuL9dctA?autoplay=1&mute=1&playsinline=1&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1', yt:true}, 
+      // Hidden for now (Andrew, Dec 7): the three Fairport village cameras. Move them back into this list to show them again.
+      // {tab:'CANAL E. OF MAIN', kind:'live', name:'Canal East of Main St.', src:DACAST+'fbf185696c4ba6f19088612ccb3c739a'},
+      // {tab:'WETLANDS EAST',    kind:'live', name:'Fairport Wetlands East', src:DACAST+'eff00ae1-7c37-db39-c4ff-333bd09a485b'},
+      // {tab:'LIFT BRIDGE WEST', kind:'live', name:'Liftbridge Lane West / Festival Site', src:DACAST+'d6a02d692c823e05d21f1ef4f171a6f1'}
     ],
     planes:[
       {tab:'ROC AIRFIELD',  kind:'still', name:'ROC Airport airfield webcam', src:'https://www.monroecounty.gov/airport-webcam'}
