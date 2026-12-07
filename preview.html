@@ -57,6 +57,11 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .tabs button[aria-pressed="true"]{background:var(--paper);color:var(--paperink);border-color:var(--paper)}
 .status{font-size:11px;color:var(--soft);letter-spacing:1px;display:flex;justify-content:space-between;gap:8px}
 .status b{color:var(--org);font-weight:600}
+.snd{display:flex;align-items:center;gap:6px;flex:none;min-height:34px;padding:5px 10px;font-size:11px;letter-spacing:1px}
+.snd[aria-pressed="true"]{color:var(--paperink);background:var(--paper);border-color:var(--paper)}
+.snd[aria-pressed="false"] #sndWaves{opacity:.25}
+.tabrow{position:relative}
+body:not(.tv) .snd{align-self:flex-end}
 .view{display:flex;flex-direction:column;gap:12px}
 .col{display:flex;flex-direction:column;gap:8px}
 .cam{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;border:2px solid var(--paper);background:var(--deep)}
@@ -141,7 +146,9 @@ body.tv .wmore{white-space:nowrap}
 body.tv .clock{font-size:32px}
 body.tv .tabrow{flex-direction:row;align-items:center;gap:20px}
 body.tv .tabs{flex:0 0 600px}
-body.tv .status{flex:1 1 auto;font-size:12px}
+body.tv .status{flex:1 1 auto;font-size:12px;flex-direction:column;justify-content:center;gap:3px}
+body.tv .status span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.tv #next{color:var(--mute)}
 .main{display:flex;flex-direction:column;gap:12px}
 body.tv .main{display:grid;grid-template-columns:480px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;column-gap:22px;row-gap:10px;flex:1 1 auto;min-height:0}
 body.tv .main>.view{display:contents}
@@ -197,6 +204,7 @@ body.tv .bar{display:none}
       <button type="button" data-tab="autos"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 9V6l3-4h10l4 4h3v3z" fill="currentColor"/><circle cx="6" cy="10" r="1.8" fill="var(--bg)"/><circle cx="16" cy="10" r="1.8" fill="var(--bg)"/></svg>AUTOMOBILES</button>
     </div>
     <div class="status mono"><span id="why"></span><span id="next"></span></div>
+    <button type="button" id="sndBtn" class="snd" aria-pressed="false" title="Sounds when a plane is overhead, a train is passing, or a new crash is nearby"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path d="M1 5h3l4-3v10L4 9H1z" fill="currentColor"/><path id="sndWaves" d="M11 4.5a3.5 3.5 0 0 1 0 5M13 2.5a6 6 0 0 1 0 9" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg><span id="sndTxt">SOUND OFF</span></button>
   </div>
 
   <div class="err" id="err" hidden></div>
@@ -364,6 +372,36 @@ body.tv .bar{display:none}
   for(const board in CAMS){
     CAMS[board].forEach((c,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=c.tab; b.title=c.name; b.addEventListener('click',()=>showCam(board,i)); $(sub[board]).append(b); });
   }
+
+
+  // ---------- Sounds (made in the browser, no audio files) ----------
+  // Off until someone taps the button; ?sound=on in the address turns it on for the Pi.
+  // Each one plays once when something starts happening near home: plane overhead, train passing, new crash or closure.
+  let AC=null, soundOn=false;
+  try{ soundOn = params.get('sound')==='on' || localStorage.getItem('ptaSound')==='on'; }catch(e){ soundOn = params.get('sound')==='on'; }
+  function tone(ctx,t,freq,dur,type,gain){
+    const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type||'sine'; o.frequency.setValueAtTime(freq,t);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(gain,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t+dur+0.05);
+  }
+  const SOUNDS = {
+    // Cabin chime: soft high-low "ding-dong"
+    planes:(ctx,t)=>{ [[932,0],[740,0.55]].forEach(([f,dt])=>{ tone(ctx,t+dt,f,1.4,'sine',0.22); tone(ctx,t+dt,f*2,0.7,'sine',0.05); }); return 2.1; },
+    // Railroad crossing bell: a metal bell struck twice a second, eight times
+    trains:(ctx,t)=>{ for(let i=0;i<8;i++){ const s=t+i*0.5; tone(ctx,s,1180,0.45,'sine',0.16); tone(ctx,s,1180*2.76,0.25,'sine',0.06); tone(ctx,s,1180*5.4,0.12,'sine',0.03); } return 4.1; },
+    // Light double beep
+    autos:(ctx,t)=>{ [0,0.22].forEach(dt=>tone(ctx,t+dt,1046,0.14,'triangle',0.2)); return 0.5; }
+  };
+  function play(kind){
+    if(!soundOn || !SOUNDS[kind]) return;
+    try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); SOUNDS[kind](AC, AC.currentTime+0.05); }catch(e){}
+  }
+  function paintSound(){ $('sndBtn').setAttribute('aria-pressed',soundOn?'true':'false'); $('sndTxt').textContent=soundOn?'SOUND ON':'SOUND OFF'; }
+  $('sndBtn').addEventListener('click',()=>{ soundOn=!soundOn; try{ localStorage.setItem('ptaSound',soundOn?'on':'off'); }catch(e){} paintSound(); if(soundOn) play(current); });
+  paintSound();
+  const was = {planes:null, trains:null, autos:null};
+  function listen(){ for(const k in triggers){ if(triggers[k] && !was[k]) play(k); was[k]=triggers[k]; } }
+  window.__ptaSounds = SOUNDS;   // lets a test render the sounds offline
 
   // ---------- Tabs, rotation and jumps ----------
   const ORDER = ['planes','trains','autos'], LABEL = {planes:'PLANES',trains:'TRAINS',autos:'AUTOMOBILES'};
@@ -703,7 +741,7 @@ body.tv .bar{display:none}
   function tick(){
     const now=new Date(); $('clock').textContent=fmt(now);
     $('date').textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',...TZ});
-    $('sample').hidden=!demo; renderTrains(); steer();
+    $('sample').hidden=!demo; renderTrains(); listen(); steer();
   }
   function fit(){
     const tv=document.body.classList.contains('tv'), st=$('stage');
