@@ -137,6 +137,8 @@ body.tv .main>.view{display:contents}
 body.tv .view>.col:first-child{grid-column:1;grid-row:1/3;min-height:0}
 body.tv .view>.col:last-child{grid-column:2;grid-row:1;min-height:0}
 body.tv .main>section[aria-label]{grid-column:2;grid-row:2}
+/* Line up the columns: the last panel on the right stretches down to the forecast */
+body.tv .view>.col:last-child>.tk:last-child,body.tv .view>.col:last-child>.tk:has(+ .tk[hidden]){flex-grow:1}
 body.tv .view .map2{flex:1 1 auto;aspect-ratio:auto;min-height:0}
 body.tv .view>.col:last-child{flex:1 1 auto}
 body.tv .cam{flex:none;width:480px;height:270px;aspect-ratio:auto}
@@ -279,8 +281,8 @@ body.tv .bar{display:none}
   // ---------- Settings ----------
   const params = new URLSearchParams(location.search);
   const demo = params.has('demo');
-  // Home point, rounded on purpose (about half a mile) so the public code doesn't show the exact house.
-  const HOME = {lat:43.10, lon:-77.44};
+  // Home point: the center of the Town of Perinton (Wikipedia: 43.083 N, 77.433 W), not the house.
+  const HOME = {lat:43.083, lon:-77.433};
   const ROC = {lat:43.1189, lon:-77.6724};   // Greater Rochester International (from memory; verify)
   // Small fields (codes and positions from memory; verify before final)
   const FIELDS = [

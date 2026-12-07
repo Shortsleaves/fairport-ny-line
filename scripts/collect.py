@@ -242,8 +242,8 @@ def boats():
 
 
 # ---------- Roads (511NY) ----------
-# Home point rounded to about half a mile, same as the board, so the exact house isn't in public files.
-HOME = (43.10, -77.44)
+# Home point: center of the Town of Perinton (Wikipedia: 43.083 N, 77.433 W), same as the board, not the house.
+HOME = (43.083, -77.433)
 EVENT_MILES = 10      # crashes, closures and roadwork kept within this distance of home
 CAMERA_MILES = 15     # cameras kept within this distance
 # Cameras Andrew picked; matched by name so they come first in the camera tabs
