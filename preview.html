@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Planes, Trains & Automobiles</title>
+<title>Rochester's Planes, Trains & Automobiles</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-/* Planes, Trains & Automobiles: PREVIEW. 1980s travel look: navy, cream tickets, sunset stripe, road-map lines.
+/* Rochester's Planes, Trains & Automobiles: PREVIEW. 1980s travel look: navy, cream tickets, sunset stripe, road-map lines.
    The live board (index.html) is untouched until this is approved. */
 :root{--bg:#13283a;--deep:#0e1f2d;--line:#3c5a6e;--ink:#f3ead8;--paper:#f3ead8;--paperink:#13283a;--soft:#c9bfa9;--mute:#9fb0bd;--tan:#8a7a5c;--red:#d9583b;--org:#e88a4f;--teal:#2f8f8a;--redtxt:#f2a08f}
 /* Each board has its own 1970s/80s travel palette. Cream tickets stay the same on all three.
@@ -32,7 +32,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,syste
 .stage>*{position:relative;z-index:1}
 .stage>.map{position:absolute;z-index:0}
 .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
-.title{font-size:28px;letter-spacing:2px;line-height:.95}
+.title{font-size:24px;letter-spacing:1.5px;line-height:.95}
 .tag1{font-size:11px;color:var(--org);letter-spacing:2px;margin-top:5px}
 .clock{font-size:20px;font-weight:600;line-height:1;text-align:right;white-space:nowrap}
 .date{font-size:12px;color:var(--soft);text-align:right;margin-top:3px}
@@ -166,8 +166,8 @@ body.tv .bar{display:none}
 
   <header class="top">
     <div>
-      <div class="title disp">PLANES, TRAINS<br> &amp; AUTOMOBILES</div>
-      <div class="tag1 mono">PERINTON · NY · ROCHESTER METRO</div>
+      <div class="title disp">ROCHESTER'S PLANES,<br> TRAINS &amp; AUTOMOBILES</div>
+      <div class="tag1 mono">ROCHESTER METRO · PERINTON NY</div>
     </div>
     <div class="wxnow" id="wxbox" hidden>
       <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" id="wxIcon"></svg>
