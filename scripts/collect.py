@@ -82,6 +82,51 @@ def parse_alerts(html):
     return out
 
 
+MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
+DATE_RE = re.compile(r"(" + MONTHS + r")\.?\s+(\d{1,2}),?\s+(\d{4})")
+FIXED = re.compile(r"repaired|reopened|restored|resum", re.I)
+
+
+def notice_dates(text):
+    """Dates written in a notice, as date objects, in the order they appear."""
+    out = []
+    for m in DATE_RE.finditer(text):
+        try:
+            out.append(datetime.strptime(f"{m.group(1)} {m.group(2)} {m.group(3)}", "%B %d %Y").date())
+        except ValueError:
+            pass
+    return out
+
+
+def add_status(alert, all_ours):
+    """Set alert['status'] to active / upcoming / past when the notice text gives dates.
+    Leaves it unset (the board then shows 'posted N days ago') when it can't tell."""
+    today = datetime.now(timezone(timedelta(hours=-5))).date()
+    try:
+        r = requests.get(alert["url"], headers=UA, timeout=30)
+        r.raise_for_status()
+        text = unescape(re.sub(r"<[^>]+>", " ", r.text))
+        text = re.sub(r"\s+", " ", text)
+    except Exception as e:
+        print("notice page failed:", alert["url"], e)
+        return
+    posted = datetime.fromisoformat(alert["date"]).date()
+    if re.search(r"until further notice", text, re.I):
+        # Open-ended: active unless a newer notice for the same stretch says it was fixed
+        newer_fix = any(FIXED.search(o["title"]) and o["date"] > alert["date"] for o in all_ours)
+        alert["status"] = "past" if newer_fix else "active"
+        return
+    dates = notice_dates(text)
+    if len(dates) > 1 and dates[0] == posted:
+        dates = dates[1:]  # first date is the notice's own heading
+    dates = [d for d in dates if abs((d - posted).days) < 200]
+    if not dates:
+        return
+    start, end = min(dates), max(dates)
+    alert["start"], alert["end"] = start.isoformat(), end.isoformat()
+    alert["status"] = "upcoming" if today < start else "past" if today > end else "active"
+
+
 def canal():
     try:
         r = requests.get("https://www.canals.ny.gov/Boating-Information/Canal-Alerts", headers=UA, timeout=30)
@@ -90,6 +135,8 @@ def canal():
         if not alerts:
             raise ValueError("no notices found on the page (layout may have changed)")
         ours = [a for a in alerts if PLACES.search(a["title"])][:6]
+        for a in ours:
+            add_status(a, ours)
         season = [a for a in alerts if SEASON.search(a["title"])][:2]
         save("canal.json", {"updated": NOW.isoformat(), "alerts": ours, "season": season})
         print(f"canal: {len(alerts)} notices, {len(ours)} in Pittsford-Macedon")
