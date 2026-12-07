@@ -396,11 +396,13 @@ body.tv .bar{display:none}
       if(!demo) f.src=c.src; el.prepend(f);
       el.insertAdjacentHTML('beforeend','<div class="camtag"><span class="live mono">LIVE</span></div>');
     } else if(c.kind==='hls'){
-      el.insertAdjacentHTML('beforeend','<div class="camtag"><span class="live mono">LIVE</span></div>');
+      // No LIVE tag and no black box until video actually plays
+      if(!demo) el.insertAdjacentHTML('beforeend','<div class="camempty" data-wait>Connecting to the NYSDOT camera…</div>');
+      if(demo){ el.insertAdjacentHTML('beforeend','<div class="camtag"><span class="live mono">LIVE</span></div>'); }
       if(demo){ el.insertAdjacentHTML('beforeend','<div class="camempty">'+c.name+' shows here</div>'); }
       else {
         const v=document.createElement('video'); v.muted=true; v.autoplay=true; v.playsInline=true; v.setAttribute('aria-label','Live '+c.name); el.prepend(v);
-        const fail=()=>{ v.remove(); if(!el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty">This camera didn\'t load. NYSDOT may not allow other pages to show it.</div>'); };
+        const fail=()=>{ v.remove(); const w=el.querySelector('.camempty'); if(w) w.textContent='NYSDOT\'s camera is offline right now. Reload the page later to try again.'; else el.insertAdjacentHTML('beforeend','<div class="camempty">NYSDOT\'s camera is offline right now. Reload the page later to try again.</div>'); };
         // Use the retrying player wherever it works (Chrome included); the browser's own player only on iPhone/iPad
         if(!(window.Hls && Hls.isSupported()) && v.canPlayType('application/vnd.apple.mpegurl')){
           let n=0; v.src=c.src; v.onerror=()=>{ if(++n>8) fail(); else setTimeout(()=>{ v.src=c.src+'?r='+Date.now(); v.play().catch(()=>{}); },3000); };
@@ -418,8 +420,8 @@ body.tv .bar{display:none}
             hlsNow.on(Hls.Events.FRAG_LOADED,()=>{ tries=0; });
             hlsNow.loadSource(c.src); hlsNow.attachMedia(v); v.play().catch(()=>{}); };
           start();
-          const slow=setTimeout(()=>{ if(document.body.contains(v) && !(v.currentTime>0) && !el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty" data-wait>NYSDOT\'s camera isn\'t sending video right now. Still trying.</div>'); },10000);
-          v.addEventListener('playing',()=>{ clearTimeout(slow); const w=el.querySelector('[data-wait]'); if(w) w.remove(); });
+          const slow=setTimeout(()=>{ const w=el.querySelector('[data-wait]'); if(document.body.contains(v) && !(v.currentTime>0) && w) w.textContent='NYSDOT\'s camera is offline right now. It will come back here on its own.'; },10000);
+          v.addEventListener('playing',()=>{ clearTimeout(slow); const w=el.querySelector('[data-wait]'); if(w) w.remove(); if(!el.querySelector('.camtag')) el.insertAdjacentHTML('beforeend','<div class="camtag"><span class="live mono">LIVE</span></div>'); });
           let last=-1, still=0;
           const dog=setInterval(()=>{ if(!document.body.contains(v)){ clearInterval(dog); return; }
             if(v.currentTime===last){ if(++still>=4){ still=0; start(); } } else { still=0; last=v.currentTime; } },5000);
