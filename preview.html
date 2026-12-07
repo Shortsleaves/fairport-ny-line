@@ -368,7 +368,10 @@ body.tv .bar{display:none}
       else {
         const v=document.createElement('video'); v.muted=true; v.autoplay=true; v.playsInline=true; v.setAttribute('aria-label','Live '+c.name); el.prepend(v);
         const fail=()=>{ v.remove(); if(!el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty">This camera didn\'t load. NYSDOT may not allow other pages to show it.</div>'); };
-        if(v.canPlayType('application/vnd.apple.mpegurl')){ v.src=c.src; v.onerror=fail; }
+        // Use the retrying player wherever it works (Chrome included); the browser's own player only on iPhone/iPad
+        if(!(window.Hls && Hls.isSupported()) && v.canPlayType('application/vnd.apple.mpegurl')){
+          let n=0; v.src=c.src; v.onerror=()=>{ if(++n>8) fail(); else setTimeout(()=>{ v.src=c.src+'?r='+Date.now(); v.play().catch(()=>{}); },3000); };
+        }
         else if(window.Hls && Hls.isSupported()){
           // Retry instead of giving up: network hiccups reload, video glitches recover, and a stalled picture restarts
           let tries=0;
@@ -436,7 +439,13 @@ body.tv .bar{display:none}
   }
 
   // ---------- Amtrak ----------
-  let trains=[], lastFetch=null, nextTrain=null;
+  let trains=[], lastFetch=null, nextTrain=null, STATIONS=null;
+  // Amtrak station locations, for drawing a train's route along its stops (loaded once)
+  async function loadStations(){
+    if(STATIONS) return STATIONS;
+    if(demo) return STATIONS={CHI:{lat:41.8789,lon:-87.6394,name:'Chicago'},BUF:{lat:42.9064,lon:-78.7449,name:'Buffalo'},ROC:{lat:43.1634,lon:-77.6081,name:'Rochester'},SYR:{lat:43.0730,lon:-76.1499,name:'Syracuse'},ALB:{lat:42.6413,lon:-73.7413,name:'Albany'},NYP:{lat:40.7506,lon:-73.9935,name:'New York'}};
+    try{ const r=await fetch('https://api-v3.amtraker.com/v3/stations'); if(!r.ok) return null; const j=await r.json(); const out={}; for(const k in j){ const x=j[k]; if(isFinite(x.lat)&&isFinite(x.lon)) out[k]={lat:+x.lat,lon:+x.lon,name:x.city||x.name}; } return STATIONS=out; }catch(e){ return null; }
+  }
   function shape(tr){
     const st=tr.stations||[], i=st.findIndex(s=>s.code==='ROC'); if(i<0) return null;
     const east=st[i+1]&&st[i+1].code==='SYR', west=st[i-1]&&st[i-1].code==='SYR'; if(!east&&!west) return null;
@@ -444,10 +453,10 @@ body.tv .bar{display:none}
     if(east){ const dep=t(roc.dep||roc.schDep||roc.arr||roc.schArr); when=dep&&new Date(dep.getTime()+EAST_MIN*60000); if(roc.dep&&roc.schDep) late=Math.round((t(roc.dep)-t(roc.schDep))/60000); }
     else { const arr=t(roc.arr||roc.schArr||roc.dep||roc.schDep); when=arr&&new Date(arr.getTime()-WEST_MIN*60000); if(roc.arr&&roc.schArr) late=Math.round((t(roc.arr)-t(roc.schArr))/60000); }
     if(!when||isNaN(when)) return null;
-    return {num:String(tr.trainNum||''), name:tr.routeName, dest:tr.destName, east, when, late, lat:+tr.lat, lon:+tr.lon};
+    return {num:String(tr.trainNum||''), name:tr.routeName, dest:tr.destName, east, when, late, lat:+tr.lat, lon:+tr.lon, stops:st.map(s=>s.code), origCode:tr.origCode, destCode:tr.destCode, origName:tr.origName};
   }
   async function loadTrains(){
-    if(demo){ const n=Date.now(), m=x=>new Date(n+x*60000); trains=[{num:'48',name:'Lake Shore Limited',dest:'New York & Boston',east:true,when:m(3),late:12,lat:43.105,lon:-77.50},{num:'64',name:'Maple Leaf',dest:'New York',east:true,when:m(205),late:0,lat:43.09,lon:-79.05},{num:'281',name:'Empire Service',dest:'Niagara Falls',east:false,when:m(424),late:0,lat:42.65,lon:-73.75}]; lastFetch=new Date(); renderTrains(); if(current==='trains') drawMap('trains'); return; }
+    if(demo){ const n=Date.now(), m=x=>new Date(n+x*60000); trains=[{num:'48',name:'Lake Shore Limited',dest:'New York',origName:'Chicago',east:true,when:m(3),late:12,lat:43.105,lon:-77.50,stops:['CHI','BUF','ROC','SYR','ALB','NYP'],origCode:'CHI',destCode:'NYP'},{num:'64',name:'Maple Leaf',dest:'New York',east:true,when:m(205),late:0,lat:43.09,lon:-79.05},{num:'281',name:'Empire Service',dest:'Niagara Falls',east:false,when:m(424),late:0,lat:42.65,lon:-73.75}]; lastFetch=new Date(); renderTrains(); if(current==='trains') drawMap('trains'); return; }
     try{
       let data;
       try{ const r=await fetch(FEED,{cache:'no-store'}); if(!r.ok) throw new Error('feed answered '+r.status); data=await r.json(); }
@@ -649,7 +658,7 @@ body.tv .bar{display:none}
     const mm=mapFor(board); if(!mm) return;
     await mm.ready; mm.m.resize();
     mm.markers.forEach(k=>k.remove()); mm.markers=[]; setRoute(mm,[]);
-    if(board!=='planes') pin(mm,HOME.lat,HOME.lon,'HOME','home');
+    if(board==='autos') pin(mm,HOME.lat,HOME.lon,'HOME','home');
     if(board==='planes'){
       if(!selected){ pin(mm,ROC.lat,ROC.lon,'ROC'); mm.label.textContent='No aircraft to follow right now'; fitMap(mm,[HOME,ROC]); return; }
       const sel=selected, n=nameOf(sel);
@@ -667,15 +676,17 @@ body.tv .bar{display:none}
       }
     }
     if(board==='trains'){
-      pin(mm,43.0987,-77.4419,'FAIRPORT');
-      for(const b of boats) if(typeof b.lat==='number') pin(mm,b.lat,b.lon,(b.name||'BOAT').slice(0,12),'dim');
+      // Just the train being followed and its route, from where it started to where it's going
       const t=nextTrain;
-      if(t && isFinite(t.lat) && isFinite(t.lon) && t.lat){
-        glyph(mm,t.lat,t.lon,TRAIN_SVG,0);
-        const d=miles(t,HOME);
-        mm.label.textContent='Amtrak '+t.num+' '+shortName(t.name)+' · now '+(d<10?d.toFixed(1):Math.round(d))+' mi away';
-        fitMap(mm,[t,HOME],12);
-      } else { mm.label.textContent=t?'Amtrak '+t.num+' · position not in the feed yet':'No Amtrak train to follow right now'; fitMap(mm,[HOME],12); }
+      if(!t){ mm.label.textContent='No Amtrak train to follow right now'; pin(mm,HOME.lat,HOME.lon,'HOME','home'); fitMap(mm,[HOME],10); return; }
+      const S=await loadStations(); if(nextTrain!==t) return;
+      const pts=(S&&t.stops||[]).map(c=>S[c]).filter(Boolean);
+      const has=isFinite(t.lat)&&isFinite(t.lon)&&t.lat;
+      if(pts.length>=2){ setRoute(mm,pts); const a=S[t.origCode]||pts[0], b=S[t.destCode]||pts[pts.length-1]; pin(mm,a.lat,a.lon,(a.name||t.origCode||'').toUpperCase()); pin(mm,b.lat,b.lon,(b.name||t.destCode||'').toUpperCase()); }
+      if(has) glyph(mm,t.lat,t.lon,TRAIN_SVG,0);
+      const from=(S&&S[t.origCode]&&S[t.origCode].name)||t.origName||t.origCode||'', to=(S&&S[t.destCode]&&S[t.destCode].name)||shortDest(t.dest)||t.destCode||'';
+      mm.label.textContent='Amtrak '+t.num+' '+shortName(t.name)+(from&&to?' · '+from+' → '+to:'')+(has?' · '+(miles(t,HOME)<10?miles(t,HOME).toFixed(1):Math.round(miles(t,HOME)))+' mi from home':' · position not in the feed yet');
+      fitMap(mm,pts.length>=2?pts.concat(has?[t]:[]):(has?[t,HOME]:[HOME]),pts.length>=2?9:12);
     }
     if(board==='autos'){
       const ev=(traffic&&traffic.events)||[], cams=CAMS.autos.filter(c=>isFinite(c.lat));
