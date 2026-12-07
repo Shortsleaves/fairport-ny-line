@@ -434,12 +434,24 @@ body.tv .bar{display:none}
   const ORDER = ['planes','trains','autos'], LABEL = {planes:'PLANES',trains:'TRAINS',autos:'AUTOMOBILES'};
   let current = null, shownAt = 0, holdUntil = 0, rotateAt = 0, why = '';
   const triggers = {trains:null, planes:null, autos:null};   // text when something is happening near home
+  // On the TV the right column has a fixed height: drop rows from the bottom (never the picked one) until it fits
+  const ROWBOX={planes:'flaps', autos:'aRows'};
+  function fitCol(tab){
+    if(!document.body.classList.contains('tv') || !ROWBOX[tab] || $('v-'+tab).hidden) return;
+    const col=$('v-'+tab).querySelector('.col:last-child'), box=$(ROWBOX[tab]); if(!col||!box) return;
+    let guard=20;
+    while(col.scrollHeight>col.clientHeight+1 && box.children.length>2 && guard--){
+      const kids=[...box.children].filter(k=>!k.classList.contains('sel')), last=kids[kids.length-1]; if(!last) break;
+      const prev=last.classList.contains('adet')?last.previousElementSibling:null; last.remove(); if(prev) prev.remove();
+    }
+  }
   function show(tab, reason){
     if(current!==tab){
       for(const x of ORDER) $('v-'+x).hidden = x!==tab;
       $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.tab===tab?'true':'false'));
       document.body.classList.remove('t-planes','t-trains','t-autos'); document.body.classList.add('t-'+tab);
       current=tab; shownAt=Date.now(); showCam(tab, camPick[tab]); setTimeout(()=>drawMap(tab),60);
+      try{ if(tab==='planes') renderPlanes(); else if(tab==='autos') renderTraffic(); }catch(e){}   // data may not be loaded yet on the first tab
     }
     why = reason || '';
   }
@@ -683,6 +695,7 @@ body.tv .bar{display:none}
     add('Landing',land); add('Taking off',off);
     $('fTotal').textContent=up.length+' flights to come';
     const sm=$('smallNow'); sm.hidden=!small.length; sm.textContent=small.length?'Small airports right now: '+small.map(x=>nameOf(x.p).cs+' at '+x.at.name).join(', '):'';
+    fitCol('planes');
     if(current==='planes') drawMap('planes');
   }
 
@@ -931,6 +944,7 @@ body.tv .bar{display:none}
     $('aTotal').textContent=ev.length+(ev.length===1?' notice':' notices');
     // Jump to this tab: a new crash or closure within 5 miles, posted in the last 30 minutes
     const fresh=ev.find(e=>/Crash|Closure/.test(evWord(e)) && e.miles<=5 && e.reported && Date.now()-new Date(e.reported)<30*60000);
+    fitCol('autos');
     if(fresh) triggers.autos='AUTOMOBILES FIRST · '+evWord(fresh).toUpperCase()+' ON '+(fresh.road||'ROAD').toUpperCase()+' '+fresh.miles.toFixed(1)+' MI AWAY';
   }
 
