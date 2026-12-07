@@ -1,9 +1,9 @@
 # Rochester's Planes, Trains & Automobiles
 
-A home board for Perinton, NY: four live cameras (Virtual Railfan Fairport West, plus Canal East of Main St., Fairport Wetlands East and Liftbridge Lane West / Festival Site), switched with tabs under the video, CSX freight behind the house (once the home receiver is set up), Amtrak trains through Fairport village, Erie Canal notices between Pittsford and Macedon, and National Weather Service conditions. December theme.
+A home dashboard for the Rochester metro, centered on Perinton, NY, in a 1970s/80s travel style with three tabs. **Planes:** live aircraft near ROC and the small fields, the plane closest to home with its usual route on a map, plus the ROC airfield and U of R sky cameras. **Trains:** Amtrak through Fairport village with the next train on a map, CSX freight behind the house (once the home receiver is set up), Erie Canal notices, and four Fairport cameras. **Automobiles:** crashes, closures, roadwork and road cameras from 511NY, plus the NYSDOT bridge camera. On a TV the tabs rotate every 5 minutes and jump to whichever has something happening near home. Weather now and a 10-day forecast sit on every tab.
 
-- `index.html` is the board. Add `?demo` to the address to see sample data, `?view=tv` or `?view=phone` to force a layout.
-- `preview.html` is the Rochester's Planes, Trains & Automobiles dashboard in progress (same `?demo`, `?view=` options, plus `?tab=planes|trains|autos`). It replaces `index.html` once approved.
+- `index.html` is the board. Add `?demo` to the address to see sample data, `?view=tv` or `?view=phone` to force a layout, `?tab=planes|trains|autos` to start on a tab, `?fullscreen=off` to skip full screen. On computers the first click or key press goes full screen.
+- `preview.html` only forwards old preview links to the main page.
 - `scripts/collect.py` runs every 15 minutes on GitHub Actions and saves `data/amtrak.json`, `data/weather.json`, `data/canal.json`, `data/boats.json` and `data/traffic.json`.
 - Boats need a free key from aisstream.io, saved as the repository secret `AISSTREAM_API_KEY`.
 - Roads (crashes, closures, roadwork and road cameras) need a free 511NY developer key, saved as the repository secret `NY511_API_KEY`.
