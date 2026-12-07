@@ -6,8 +6,9 @@
 <title>Rochester's Planes, Trains & Automobiles</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
 <style>
 /* Rochester's Planes, Trains & Automobiles: PREVIEW. 1980s travel look: navy, cream tickets, sunset stripe, road-map lines.
    The live board (index.html) is untouched until this is approved. */
@@ -71,11 +72,11 @@ body:not(.tv) .snd{align-self:flex-end}
 .still{font-size:11px;font-weight:600;background:rgba(14,31,45,.85);color:var(--ink);padding:1px 6px;border-radius:3px}
 .camempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:13px;color:var(--mute);line-height:1.4}
 .map2{position:relative;width:100%;aspect-ratio:16/10;border-radius:8px;overflow:hidden;border:2px solid var(--paper);background:#e9e0cc}
-.map2 .leaflet-container{position:absolute;inset:0;background:#e9e0cc;font-family:Inter,system-ui,sans-serif}
-.map2 .leaflet-tile-pane{filter:sepia(.45) saturate(.75) contrast(.95) brightness(1.02)}
-.map2 .leaflet-control-attribution{font-size:10px;background:rgba(243,234,216,.85);color:#5d6b74}
-.map2 .leaflet-control-attribution a{color:#5d6b74}
-.maplabel{position:absolute;left:8px;bottom:22px;right:8px;z-index:500;pointer-events:none;display:flex}
+.map2 .ml{position:absolute;inset:0}
+.map2 .maplibregl-ctrl-attrib{font-size:10px;background:rgba(243,234,216,.85)}
+.map2 .maplibregl-ctrl-attrib a{color:#5d6b74}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.maplabel{position:absolute;left:8px;bottom:26px;right:8px;z-index:500;pointer-events:none;display:flex}
 .maplabel span{font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.5px;background:var(--deep);color:var(--ink);padding:3px 7px;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .mapnote{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#5d6b74;text-align:center;padding:16px;z-index:400}
 .pin{font:600 10px 'IBM Plex Mono',monospace;color:var(--paperink);white-space:nowrap;text-shadow:0 0 3px #f3ead8,0 0 3px #f3ead8}
@@ -292,7 +293,7 @@ body.tv .bar{display:none}
     <button type="button" id="fsBtn">Full screen</button>
   </div>
 
-  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), routes from <a href="https://www.adsbdb.com">adsbdb</a>. Roads: 511NY. Cameras: <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, Fairport village cameras, <a href="https://www.rocairport.com/webcam">ROC Airport</a>, <a href="https://www.cs.rochester.edu/u/nelson/weatherbot/sky.html">University of Rochester weatherbot</a>.</div>
+  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), routes from <a href="https://www.adsbdb.com">adsbdb</a>. Maps: <a href="https://openfreemap.org">OpenFreeMap</a>, OpenStreetMap. Roads: 511NY. Cameras: NYSDOT, <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, Fairport village cameras, <a href="https://www.rocairport.com/webcam">ROC Airport</a>, <a href="https://www.cs.rochester.edu/u/nelson/weatherbot/sky.html">University of Rochester weatherbot</a>.</div>
 </div>
 
 <script>
@@ -330,6 +331,8 @@ body.tv .bar{display:none}
 
   // ---------- Cameras ----------
   const DACAST = 'https://iframe.dacast.com/live/b0161c73b35531f6e128b3b2fcf75050/';
+  // NYSDOT's own live stream of the bridge (I-490 over the Genesee River downtown)
+  const BRIDGE = {tab:'DOUGLASS-ANTHONY BR', kind:'hls', name:'Frederick Douglass-Susan B. Anthony Bridge, NYSDOT camera', src:'https://s53.nysdot.skyvdn.com/rtplive/R4_021/playlist.m3u8'};
   const CAMS = {
     trains:[
       {tab:'FAIRPORT WEST',    kind:'live', name:'Fairport train camera, West view, Virtual Railfan', src:'https://www.youtube.com/embed/XWxyuL9dctA?autoplay=1&mute=1&playsinline=1&rel=0'},
@@ -342,20 +345,33 @@ body.tv .bar{display:none}
       {tab:'SKY · U of R',  kind:'still', name:'Sky over Rochester, University of Rochester weatherbot', src:'https://www.cs.rochester.edu/u/nelson/weatherbot/wbot_sky.jpg'}
     ],
     autos:[
+      BRIDGE,
       {tab:'AYRAULT AT TURK HILL', kind:'wait', name:'Ayrault Rd at Turk Hill Rd, Fairport'},
       {tab:'I-390 AIRPORT TUNNEL', kind:'wait', name:'I-390 at ROC Airport Tunnel'}
     ]
   };
   const camPick = {trains:0, planes:0, autos:0};
   const box = {trains:'tCam', planes:'pCam', autos:'aCam'}, sub = {trains:'tSub', planes:'pSub', autos:'aSub'};
-  let stillTimer = null;
+  let stillTimer = null, hlsNow = null;
   function showCam(board, i){
     camPick[board]=i;
     const c=CAMS[board][i], el=$(box[board]); el.textContent='';
+    if(hlsNow){ try{ hlsNow.destroy(); }catch(e){} hlsNow=null; }
     if(c.kind==='live'){
       const f=document.createElement('iframe'); f.title='Live '+c.name; f.allow='autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen=true; f.referrerPolicy='strict-origin-when-cross-origin';
       if(!demo) f.src=c.src; el.append(f);
       el.insertAdjacentHTML('beforeend','<div class="camtag"><span class="live mono">LIVE</span></div>');
+    } else if(c.kind==='hls'){
+      el.insertAdjacentHTML('beforeend','<div class="camtag"><span class="live mono">LIVE</span></div>');
+      if(demo){ el.insertAdjacentHTML('beforeend','<div class="camempty">'+c.name+' shows here</div>'); }
+      else {
+        const v=document.createElement('video'); v.muted=true; v.autoplay=true; v.playsInline=true; v.setAttribute('aria-label','Live '+c.name); el.prepend(v);
+        const fail=()=>{ v.remove(); if(!el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty">This camera didn\'t load. NYSDOT may not allow other pages to show it.</div>'); };
+        if(v.canPlayType('application/vnd.apple.mpegurl')){ v.src=c.src; v.onerror=fail; }
+        else if(window.Hls && Hls.isSupported()){ hlsNow=new Hls({lowLatencyMode:true}); hlsNow.on(Hls.Events.ERROR,(ev,d)=>{ if(d.fatal) fail(); }); hlsNow.loadSource(c.src); hlsNow.attachMedia(v); }
+        else fail();
+        v.play && v.play().catch(()=>{});
+      }
     } else if(c.kind==='still'){
       const img=document.createElement('img'); img.alt=c.name; el.append(img);
       const tag=document.createElement('div'); tag.className='camtag'; const s=document.createElement('span'); s.className='still mono'; tag.append(s); el.append(tag);
@@ -568,39 +584,84 @@ body.tv .bar{display:none}
   }
   const maps = {};
   const mapEl = {planes:'pMap', trains:'tMap', autos:'aMap'};
-  const pin = (lat,lon,txt,cls) => L.marker([lat,lon],{interactive:false,icon:L.divIcon({className:'',html:'<span class="pin '+(cls||'')+'"><i></i>'+(txt||'')+'</span>',iconSize:null,iconAnchor:[6,6]})});
-  const glyph = (lat,lon,svg,rot) => L.marker([lat,lon],{interactive:false,zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div style="width:28px;height:28px;transform:rotate('+(rot||0)+'deg)">'+svg+'</div>',iconSize:[28,28],iconAnchor:[14,14]})});
   const PLANE_SVG = '<svg viewBox="0 0 28 28" width="28" height="28"><path d="M2 14h24M12 14L8 4M12 14l-4 10M22 14l3-4M22 14l3 4" stroke="#13283a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M2 14h24M12 14L8 4M12 14l-4 10M22 14l3-4M22 14l3 4" stroke="#d9583b" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>';
   const TRAIN_SVG = '<svg viewBox="0 0 28 28" width="28" height="28"><rect x="3" y="8" width="22" height="11" rx="4" fill="#d9583b" stroke="#13283a" stroke-width="2"/><circle cx="9" cy="21" r="2.2" fill="#13283a"/><circle cx="19" cy="21" r="2.2" fill="#13283a"/></svg>';
+  // Maps: OpenFreeMap (free, no key, no limits) drawn by MapLibre, restyled per tab as a clean paper map.
+  const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+  const MAP_PAL = {
+    planes:{land:'#efe6d2', water:'#a9c8dc', green:'#dfe2c4', road:'#dcb79a', major:'#c98258', rail:'#c2b59c', text:'#13283a'},
+    trains:{land:'#ece3cc', water:'#a3c2bb', green:'#d8dfbf', road:'#d8cbb0', major:'#c4a57f', rail:'#8f3b24', text:'#183229'},
+    autos: {land:'#efe3cf', water:'#b3c9c9', green:'#e0dcbc', road:'#e2b07f', major:'#d9672a', rail:'#c7b9a0', text:'#2a1d16'}
+  };
+  function paintMap(m, board){
+    const P=MAP_PAL[board], hide=id=>{ try{ m.setLayoutProperty(id,'visibility','none'); }catch(e){} }, set=(id,k,v)=>{ try{ m.setPaintProperty(id,k,v); }catch(e){} };
+    for(const l of m.getStyle().layers){
+      const id=l.id, src=l['source-layer']||'', t=l.type, low=(id+' '+src).toLowerCase();
+      if(/poi|housenumber|building|aerialway|aeroway.*(label|name)/.test(low)){ hide(id); continue; }
+      if(t==='background') set(id,'background-color',P.land);
+      else if(t==='fill'){
+        if(src==='water') set(id,'fill-color',P.water);
+        else if(/park|landcover|wood|grass/.test(low)) { set(id,'fill-color',P.green); set(id,'fill-opacity',0.55); }
+        else if(src==='landuse') hide(id);
+      } else if(t==='line'){
+        if(src==='waterway') set(id,'line-color',P.water);
+        else if(src==='transportation'){
+          if(/rail|transit/.test(low)) { set(id,'line-color',P.rail); if(board==='trains') set(id,'line-width',2.4); }
+          else if(/minor|service|path|track|pier|bridge.*minor|ferry/.test(low)) hide(id);
+          else if(/motorway|trunk|primary|major/.test(low)) set(id,'line-color',P.major);
+          else set(id,'line-color',P.road);
+        }
+      } else if(t==='symbol'){
+        if(src==='transportation_name' && !/motorway|trunk|primary|major|shield/.test(low)) { hide(id); continue; }
+        set(id,'text-color',P.text); set(id,'text-halo-color',P.land); set(id,'text-halo-width',1.6);
+      }
+    }
+  }
   function mapFor(board){
-    if(!window.L) return null;
+    if(!window.maplibregl) return null;
     if(maps[board]) return maps[board];
     const box=$(mapEl[board]); box.textContent='';
-    const host=document.createElement('div'); host.className='leaflet-container'; box.append(host);
+    const host=document.createElement('div'); host.className='ml'; box.append(host);
     const lab=document.createElement('div'); lab.className='maplabel'; const sp=document.createElement('span'); lab.append(sp); box.append(lab);
-    const m=L.map(host,{zoomControl:false,scrollWheelZoom:false,attributionControl:true});
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(m);   // OpenStreetMap's own tiles: free, no key, light personal use with credit
-    m.setView([HOME.lat,HOME.lon],10);
-    return maps[board]={m, layer:L.layerGroup().addTo(m), label:sp};
+    let m;
+    try{ m=new maplibregl.Map({container:host, style:MAP_STYLE, center:[HOME.lon,HOME.lat], zoom:10, interactive:false, attributionControl:{compact:true}, fadeDuration:0}); }
+    catch(e){ box.insertAdjacentHTML('beforeend','<div class="mapnote">This screen can\'t draw the map (it needs WebGL).</div>'); return null; }
+    const mm={m, label:sp, markers:[], ready:new Promise(res=>m.on('load',()=>{
+      paintMap(m,board);
+      m.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+      m.addLayer({id:'route',type:'line',source:'route',paint:{'line-color':'#d9583b','line-width':2.5,'line-dasharray':[2,2]}});
+      res();
+    }))};
+    m.on('error',()=>{});   // a missing map tile shouldn't break the board
+    return maps[board]=mm;
   }
-  function fitMap(mm, pts, maxZoom){ const b=L.latLngBounds(pts.map(p=>[p.lat,p.lon])); if(pts.length<2) mm.m.setView([pts[0].lat,pts[0].lon],maxZoom||11); else mm.m.fitBounds(b,{padding:[28,28],maxZoom:maxZoom||12}); }
+  function addMarker(mm, lat, lon, html, z){ const el=document.createElement('div'); el.innerHTML=html; if(z) el.style.zIndex=z; const k=new maplibregl.Marker({element:el, anchor:'center'}).setLngLat([lon,lat]).addTo(mm.m); mm.markers.push(k); }
+  const pin = (mm,lat,lon,txt,cls) => addMarker(mm,lat,lon,'<span class="pin '+(cls||'')+'"><i></i>'+(txt||'')+'</span>');
+  const glyph = (mm,lat,lon,svg,rot) => addMarker(mm,lat,lon,'<div style="width:28px;height:28px;transform:rotate('+(rot||0)+'deg)">'+svg+'</div>',5);
+  function setRoute(mm, pts){ const src=mm.m.getSource('route'); if(src) src.setData({type:'FeatureCollection',features:pts.length?[{type:'Feature',geometry:{type:'LineString',coordinates:pts.map(p=>[p.lon,p.lat])}}]:[]}); }
+  function fitMap(mm, pts, maxZoom){
+    if(pts.length<2){ mm.m.jumpTo({center:[pts[0].lon,pts[0].lat], zoom:maxZoom||11}); return; }
+    const lons=pts.map(p=>p.lon), lats=pts.map(p=>p.lat);
+    mm.m.fitBounds([[Math.min(...lons),Math.min(...lats)],[Math.max(...lons),Math.max(...lats)]],{padding:{top:30,bottom:44,left:30,right:30},maxZoom:maxZoom||12,duration:0});
+  }
   async function drawMap(board){
     const box=$(mapEl[board]);
-    if(!window.L){ if(!box.querySelector('.mapnote')) box.innerHTML='<div class="mapnote">The map didn\'t load. Check the internet connection.</div>'; return; }
-    const mm=mapFor(board); if(!mm) return; mm.m.invalidateSize(); mm.layer.clearLayers();
-    pin(HOME.lat,HOME.lon,'HOME','home').addTo(mm.layer);
+    if(!window.maplibregl){ if(!box.querySelector('.mapnote')) box.innerHTML='<div class="mapnote">The map didn\'t load. Check the internet connection.</div>'; return; }
+    const mm=mapFor(board); if(!mm) return;
+    await mm.ready; mm.m.resize();
+    mm.markers.forEach(k=>k.remove()); mm.markers=[]; setRoute(mm,[]);
+    pin(mm,HOME.lat,HOME.lon,'HOME','home');
     if(board==='planes'){
-      pin(ROC.lat,ROC.lon,'ROC').addTo(mm.layer);
-      for(const p of planes) if(p!==selected && p.alt_baro!=='ground') pin(p.lat,p.lon,'','dim').addTo(mm.layer);
+      pin(mm,ROC.lat,ROC.lon,'ROC');
+      for(const p of planes) if(p!==selected && p.alt_baro!=='ground') pin(mm,p.lat,p.lon,'','dim');
       if(!selected){ mm.label.textContent='No aircraft to follow right now'; fitMap(mm,[HOME,ROC]); return; }
       const sel=selected, n=nameOf(sel);
-      glyph(sel.lat,sel.lon,PLANE_SVG,(sel.track||0)-90).addTo(mm.layer);
+      glyph(mm,sel.lat,sel.lon,PLANE_SVG,(sel.track||0)-90);
       const rt=await getRoute(n.cs);
       if(selected!==sel) return;                         // a newer refresh took over
       if(rt){
-        const [a,b]=rt;
-        L.polyline([[a.lat,a.lon],[sel.lat,sel.lon],[b.lat,b.lon]],{color:'#d9583b',weight:2.5,dashArray:'6 6',interactive:false}).addTo(mm.layer);
-        pin(a.lat,a.lon,a.iata).addTo(mm.layer); pin(b.lat,b.lon,b.iata).addTo(mm.layer);
+        const [a,b]=rt; setRoute(mm,[a,sel,b]);
+        pin(mm,a.lat,a.lon,a.iata); pin(mm,b.lat,b.lon,b.iata);
         mm.label.textContent=n.cs+' · '+a.iata+' '+(a.city||'')+' → '+b.iata+' '+(b.city||'')+' · usual route';
         fitMap(mm,[a,b,sel,HOME],9);
       } else {
@@ -609,21 +670,21 @@ body.tv .bar{display:none}
       }
     }
     if(board==='trains'){
-      pin(43.0987,-77.4419,'FAIRPORT').addTo(mm.layer);
-      for(const b of boats) if(typeof b.lat==='number') pin(b.lat,b.lon,(b.name||'BOAT').slice(0,12),'dim').addTo(mm.layer);
+      pin(mm,43.0987,-77.4419,'FAIRPORT');
+      for(const b of boats) if(typeof b.lat==='number') pin(mm,b.lat,b.lon,(b.name||'BOAT').slice(0,12),'dim');
       const t=nextTrain;
       if(t && isFinite(t.lat) && isFinite(t.lon) && t.lat){
-        glyph(t.lat,t.lon,TRAIN_SVG,0).addTo(mm.layer);
+        glyph(mm,t.lat,t.lon,TRAIN_SVG,0);
         const d=miles(t,HOME);
         mm.label.textContent='Amtrak '+t.num+' '+shortName(t.name)+' · now '+(d<10?d.toFixed(1):Math.round(d))+' mi away';
         fitMap(mm,[t,HOME],12);
-      } else { mm.label.textContent=t?'Amtrak '+t.num+' · position not in the feed yet':'No Amtrak train to follow right now'; mm.m.setView([HOME.lat,HOME.lon],12); }
+      } else { mm.label.textContent=t?'Amtrak '+t.num+' · position not in the feed yet':'No Amtrak train to follow right now'; fitMap(mm,[HOME],12); }
     }
     if(board==='autos'){
       const ev=(traffic&&traffic.events)||[], cams=CAMS.autos.filter(c=>isFinite(c.lat));
-      for(const c of cams) pin(c.lat,c.lon,'CAM','dim').addTo(mm.layer);
-      for(const e of ev) pin(e.lat,e.lon,evWord(e).toUpperCase(),'hot').addTo(mm.layer);
-      if(!traffic||traffic.note){ mm.label.textContent='Crashes and closures show here once the 511NY key is in'; mm.m.fitBounds([[43.02,-77.80],[43.28,-77.36]]); }
+      for(const c of cams) pin(mm,c.lat,c.lon,'CAM','dim');
+      for(const e of ev) pin(mm,e.lat,e.lon,evWord(e).toUpperCase(),'hot');
+      if(!traffic||traffic.note){ mm.label.textContent='Crashes and closures show here once the 511NY key is in'; mm.m.fitBounds([[-77.80,43.02],[-77.36,43.28]],{duration:0}); }
       else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const near=ev.filter(e=>e.miles<=6); fitMap(mm,[HOME,...(near.length?near:ev.slice(0,3))],13); }
     }
   }
@@ -655,10 +716,10 @@ body.tv .bar{display:none}
     if(demo) traffic=demoTraffic();
     else { try{ const r=await fetch('data/traffic.json',{cache:'no-store'}); traffic=r.ok?await r.json():null; }catch(e){ traffic=null; } }
     // Road cameras become tabs once 511NY sends them: the two picked ones first, then the closest, up to 4
-    const cams=(traffic&&traffic.cameras||[]).slice(0,3);
+    const cams=(traffic&&traffic.cameras||[]).slice(0,2);   // two 511NY cameras plus the bridge
     if(cams.length){
       const short=c=>{ if(c.pick) return c.pick.toUpperCase(); const w=(c.name||'CAMERA').replace(/\s+at\s+/i,' @ ').toUpperCase().split(' '); let out=''; for(const x of w){ if((out+' '+x).trim().length>20) break; out=(out+' '+x).trim(); } return out.replace(/ @$/,''); };
-      const next=cams.map(c=>({tab:short(c), kind:'still', name:c.name, src:c.url, lat:c.lat, lon:c.lon}));
+      const next=cams.map(c=>({tab:short(c), kind:'still', name:c.name, src:c.url, lat:c.lat, lon:c.lon})).concat([BRIDGE]);
       if(JSON.stringify(next.map(c=>c.src+c.tab))!==JSON.stringify(CAMS.autos.map(c=>c.src+c.tab))){
         CAMS.autos=next; const sb=$('aSub'); sb.textContent='';
         CAMS.autos.forEach((c,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=c.tab; b.title=c.name; b.addEventListener('click',()=>showCam('autos',i)); sb.append(b); });

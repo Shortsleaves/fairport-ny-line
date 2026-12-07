@@ -9,4 +9,4 @@ A home board for Perinton, NY: four live cameras (Virtual Railfan Fairport West,
 - Roads (crashes, closures, roadwork and road cameras) need a free 511NY developer key, saved as the repository secret `NY511_API_KEY`.
 - Canal season dates are set in `index.html` (`SEASON`). Update them each year from the Canal Corporation's notice.
 
-Data: Amtraker (amtraker.com), NYS Canal Corporation Notices to Mariners, aisstream.io, 511NY, airplanes.live and adsb.lol (aircraft), adsbdb (flight routes), Open-Meteo (10-day forecast), National Weather Service. Fairport train times are estimates from Rochester station times.
+Data: Amtraker (amtraker.com), NYS Canal Corporation Notices to Mariners, aisstream.io, 511NY, airplanes.live and adsb.lol (aircraft), adsbdb (flight routes), Open-Meteo (10-day forecast), National Weather Service, OpenFreeMap and OpenStreetMap (maps), NYSDOT (bridge camera). Fairport train times are estimates from Rochester station times.
