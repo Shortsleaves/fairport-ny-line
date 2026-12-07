@@ -446,6 +446,7 @@ body.tv .bar{display:none}
       const prev=last.classList.contains('adet')?last.previousElementSibling:null; last.remove(); if(prev) prev.remove();
     }
   }
+  setInterval(()=>{ if(current) fitCol(current); },3000);   // fonts and pictures can finish loading after a render and push things down
   function show(tab, reason){
     if(current!==tab){
       for(const x of ORDER) $('v-'+x).hidden = x!==tab;
