@@ -15,7 +15,7 @@ const FEEDS = [
   (lat, lon, dist) => `https://api.adsb.lol/v2/lat/${lat}/lon/${lon}/dist/${dist}`,
 ];
 // Rochester metro box for TomTom incidents: west, south, east, north
-const ROCHESTER_BOX = '-77.95,42.95,-77.20,43.35';
+const ROCHESTER_BOX = '-77.95,42.85,-77.10,43.35';   // covers 15 miles around Perinton
 const INCIDENT_FIELDS = '{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},startTime,from,to,roadNumbers,delay}}}';
 
 const cors = {

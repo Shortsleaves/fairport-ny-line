@@ -244,7 +244,7 @@ def boats():
 # ---------- Roads (511NY) ----------
 # Home point: center of the Town of Perinton (Wikipedia: 43.083 N, 77.433 W), same as the board, not the house.
 HOME = (43.083, -77.433)
-EVENT_MILES = 10      # crashes, closures and roadwork kept within this distance of home
+EVENT_MILES = 15      # crashes, closures and roadwork kept within this distance of home
 CAMERA_MILES = 15     # cameras kept within this distance
 # Cameras Andrew picked; matched by name so they come first in the camera tabs
 WANTED_CAMS = [("Ayrault at Turk Hill", re.compile(r"Ayrault.*Turk Hill|Turk Hill.*Ayrault", re.I)),

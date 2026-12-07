@@ -88,6 +88,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .subtabs button{font-size:11px;letter-spacing:.5px;min-height:34px;padding:5px 4px}
 .subtabs button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink);background:var(--line)}
 .tk{position:relative;background:var(--paper);color:var(--paperink);border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.big>div:first-child{min-width:0}.big .count{flex-shrink:0;white-space:nowrap}
 .tk::before,.tk::after{content:"";position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--bg)}
 .tk::before{left:-7px}.tk::after{right:-7px}
 .tk a{color:var(--paperink)}
@@ -294,16 +295,16 @@ body.tv .bar{display:none}
       <div class="tk">
         <div class="phead"><span class="ey mono" id="aEy">NEAR PERINTON · ROADS</span><span class="note" id="aNote">511NY</span></div>
         <div class="big">
-          <div><div class="h1 disp" id="aName">Waiting on the 511NY key</div><div class="nsub" id="aSub2">Crashes, closures and roadwork within 10 miles of home show here, closest first, once the 511NY key is added.</div></div>
+          <div><div class="h1 disp" id="aName">Waiting on the 511NY key</div><div class="nsub" id="aSub2">Crashes, closures and roadwork within 15 miles of home show here, closest first, once the 511NY key is added.</div></div>
           <div class="count mono" id="aDist"></div>
         </div>
       </div>
       <div class="tk" id="aMore" hidden>
-        <div class="phead"><span class="ey mono">ROAD NOTICES · WITHIN 10 MILES</span><span class="note" id="aCount"></span></div>
+        <div class="phead"><span class="ey mono">ROAD NOTICES · WITHIN 15 MILES</span><span class="note" id="aCount"></span></div>
         <div class="flaphead mono"><span>POSTED</span><span>NOTICE</span><span>ROAD</span><span>DISTANCE</span></div>
         <div class="col mono" id="aRows" style="gap:3px"></div>
-        <div class="phead" style="margin-top:2px"><span class="ey mono">WITHIN 10 MILES <button type="button" class="info" id="aInfoBtn" aria-expanded="false" title="What these numbers mean">i</button></span><span class="note" id="aTotal"></span></div>
-        <div class="note" id="aInfo" hidden>Road notices from 511NY and TomTom within 10 miles of the center of Perinton; one that both report counts once. Colored roads on the map show TomTom traffic speed: green moving, orange slow, red stopped. Square red pins and solid red lines are closed roads. "Adds X min" is TomTom's estimate of the extra drive time. Each notice counts once. Miles are from the center of Perinton; time is how long ago it was posted.</div>
+        <div class="phead" style="margin-top:2px"><span class="ey mono">WITHIN 15 MILES <button type="button" class="info" id="aInfoBtn" aria-expanded="false" title="What these numbers mean">i</button></span><span class="note" id="aTotal"></span></div>
+        <div class="note" id="aInfo" hidden>Road notices from 511NY and TomTom within 15 miles of the center of Perinton; one that both report counts once. Colored roads on the map show TomTom traffic speed: green moving, orange slow, red stopped. Square red pins and solid red lines are closed roads. "Adds X min" is TomTom's estimate of the extra drive time. Each notice counts once. Miles are from the center of Perinton; time is how long ago it was posted.</div>
         <div class="fields" id="aFields"></div>
       </div>
     </div>
@@ -836,8 +837,8 @@ body.tv .bar{display:none}
     m.on('error',()=>{});   // a missing map tile shouldn't break the board
     return maps[board]=mm;
   }
-  function addMarker(mm, lat, lon, html, z){ const el=document.createElement('div'); el.innerHTML=html; if(z) el.style.zIndex=z; const k=new maplibregl.Marker({element:el, anchor:'center'}).setLngLat([lon,lat]).addTo(mm.m); mm.markers.push(k); }
-  const pin = (mm,lat,lon,txt,cls) => addMarker(mm,lat,lon,'<span class="pin '+(cls||'')+'"><i></i>'+(txt||'')+'</span>');
+  function addMarker(mm, lat, lon, html, z, left){ const el=document.createElement('div'); el.innerHTML=html; if(z) el.style.zIndex=z; const k=new maplibregl.Marker(left?{element:el, anchor:'left', offset:[-6,0]}:{element:el, anchor:'center'}).setLngLat([lon,lat]).addTo(mm.m); mm.markers.push(k); }
+  const pin = (mm,lat,lon,txt,cls) => addMarker(mm,lat,lon,'<span class="pin '+(cls||'')+'"><i></i>'+(txt||'')+'</span>',0,true);
   const glyph = (mm,lat,lon,svg,rot) => addMarker(mm,lat,lon,'<div style="width:34px;height:34px;transform:rotate('+(rot||0)+'deg)">'+svg+'</div>',5);
   function setRoute(mm, pts){ const src=mm.m.getSource('route'); if(src) src.setData({type:'FeatureCollection',features:pts.length?[{type:'Feature',geometry:{type:'LineString',coordinates:pts.map(p=>[p.lon,p.lat])}}]:[]}); }
   function fitMap(mm, pts, maxZoom, pad){
@@ -900,7 +901,7 @@ body.tv .bar{display:none}
       if(cs) cs.setData({type:'FeatureCollection',features:shut.map(e=>({type:'Feature',geometry:{type:'LineString',coordinates:e.line}}))});
       for(const e of ev) pin(mm,e.lat,e.lon,evWord(e).toUpperCase()+(e.road&&e.road!=='Road'?' · '+e.road.toUpperCase():''),evWord(e)==='Closure'?'closed':'hot');
       if((!traffic||traffic.note) && !(ttEvents&&ttEvents.length)){ mm.label.textContent='Crashes and closures show here once the 511NY or TomTom key is in'; mm.m.fitBounds([[-77.80,43.02],[-77.36,43.28]],{duration:0}); }
-      else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const top=autoTop||ev.slice().sort((a,b)=>a.miles-b.miles)[0]; fitMap(mm,top?[HOME,top]:[HOME],14,{top:40,bottom:60,left:60,right:150}); }
+      else { mm.label.textContent=ev.length?ev.length+' road notices within 15 mi of home':'No road notices within 15 mi of home'; const top=autoTop||ev.slice().sort((a,b)=>a.miles-b.miles)[0]; fitMap(mm,top?[HOME,top]:[HOME],14,{top:40,bottom:60,left:60,right:150}); }
     }
   }
   async function loadBoats(){
@@ -959,7 +960,7 @@ body.tv .bar{display:none}
           reported:pr.startTime||null, lat:+c[1], lon:+c[0], src:'TomTom',
           line:g.type==='LineString'?g.coordinates:null, delayMin:pr.delay?Math.round(pr.delay/60):0, mag:pr.magnitudeOfDelay};
         if(e.line){ let L=0; for(let i=1;i<e.line.length;i++) L+=miles({lat:e.line[i-1][1],lon:e.line[i-1][0]},{lat:e.line[i][1],lon:e.line[i][0]}); e.lenMi=L; }
-        e.miles=+miles(e,HOME).toFixed(1); if(e.miles<=10) out.push(e);
+        e.miles=+miles(e,HOME).toFixed(1); if(e.miles<=15) out.push(e);
       }
       ttEvents=out;
     }catch(e){ ttEvents=null; }
@@ -973,13 +974,13 @@ body.tv .bar{display:none}
     const ny=(traffic&&!traffic.note&&traffic.events)||[];
     const merged=ny.concat((ttEvents||[]).filter(t=>!ny.some(n=>evWord(n)===t.word && miles(n,t)<0.25)));
     const keyless = (!traffic || traffic.note) && !(ttEvents&&ttEvents.length);
-    if(keyless){ $('aName').textContent='Waiting on the 511NY key'; $('aSub2').textContent='Crashes, closures and roadwork within 10 miles of home show here, closest first, once the 511NY key is added.'; $('aDist').textContent=''; $('aMore').hidden=true; return; }
+    if(keyless){ $('aName').textContent='Waiting on the 511NY key'; $('aSub2').textContent='Crashes, closures and roadwork within 15 miles of home show here, closest first, once the 511NY key is added.'; $('aDist').textContent=''; $('aMore').hidden=true; return; }
     const ev=merged.slice().sort((a,b)=>a.miles-b.miles);
     // Crashes and closures first, then the rest
     const urgent=ev.filter(e=>/Crash|Closure|Disabled/.test(evWord(e))), rest=ev.filter(e=>!urgent.includes(e)), list=urgent.concat(rest);
     const keyOf=e=>evWord(e)+'|'+(e.road||'')+'|'+(+e.lat).toFixed(3)+'|'+(+e.lon).toFixed(3);
     const top=list.find(e=>keyOf(e)===autoPick) || list[0]; autoTop=top||null;
-    if(!top){ $('aEy').textContent='NEAR PERINTON · ROADS'; $('aName').textContent='Roads are clear'; $('aSub2').textContent='No crashes, closures or roadwork within 10 miles of home'; $('aDist').textContent=''; $('aMore').hidden=true; }
+    if(!top){ $('aEy').textContent='NEAR PERINTON · ROADS'; $('aName').textContent='Roads are clear'; $('aSub2').textContent='No crashes, closures or roadwork within 15 miles of home'; $('aDist').textContent=''; $('aMore').hidden=true; }
     else {
       $('aEy').textContent=(top===list[0]&&!autoPick?'CLOSEST · ':'PICKED · ')+(/Closure|Crash/.test(evWord(top))?'ROAD '+evWord(top).toUpperCase():'TRAFFIC');
       $('aName').textContent=evWord(top)+' · '+roadOf(top);
@@ -1000,7 +1001,7 @@ body.tv .bar{display:none}
       $('aMore').hidden=list.length<1; $('aCount').textContent='';
     }
     $('aNote').textContent=[ny.length||(traffic&&!traffic.note)?'511NY':'', ttEvents?'TomTom':''].filter(Boolean).join(' · ')+(traffic&&traffic.updated&&!demo?' · '+fmt(new Date(traffic.updated)):'');
-    // Counts that add up: crashes + closures + roadwork + other = notices within 10 miles
+    // Counts that add up: crashes + closures + roadwork + other = notices within 15 miles
     const kinds={Crashes:0,Closures:0,Roadwork:0,Jams:0,Other:0};
     for(const e of ev){ const w=evWord(e); if(w==='Crash') kinds.Crashes++; else if(w==='Closure') kinds.Closures++; else if(w==='Roadwork') kinds.Roadwork++; else if(w==='Jam') kinds.Jams++; else kinds.Other++; }
     const af=$('aFields'); af.textContent='';
