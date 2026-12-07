@@ -309,7 +309,10 @@ body.tv .bar{display:none}
   const ROTATE_MS = 5*60000, HOLD_MS = 5*60000, MIN_STAY_MS = 60000;
   const PLANE_NEAR_MI = 3, PLANE_LOW_FT = 5000, TRAIN_SOON_MIN = 5;
   const FEED = 'https://api-v3.amtraker.com/v3/trains';
-  const PLANE_FEEDS = ['https://api.airplanes.live/v2/point/43.12/-77.55/45','https://api.adsb.lol/v2/lat/43.12/lon/-77.55/dist/45'];
+  // The plane feeds don't let other websites read them directly, so the board asks a small relay (a free
+  // Cloudflare Worker, code in relay/plane-relay.js) that fetches them and passes the data on. Paste its address here.
+  const PLANE_RELAY = '';
+  const PLANE_FEEDS = (PLANE_RELAY ? [PLANE_RELAY+'?lat=43.12&lon=-77.55&dist=45'] : []).concat(['https://api.airplanes.live/v2/point/43.12/-77.55/45','https://api.adsb.lol/v2/lat/43.12/lon/-77.55/dist/45']);
   const EAST_MIN = 12, WEST_MIN = 10, REFRESH_MS = 60000, PLANE_MS = 15000;
   const SEASON = {open:new Date('2026-05-15T08:00:00-04:00'), close:new Date('2026-10-14T18:00:00-04:00'), year:2026};
 
@@ -775,7 +778,9 @@ body.tv .bar{display:none}
     else { st.style.transform=''; st.style.left=''; st.style.top=''; }
   }
   function setTV(on){ document.body.classList.toggle('tv',on); fit(); }
-  const autoTV=()=>innerWidth>=900 && innerWidth/innerHeight>1.3;
+  // Computers and TVs always get the TV layout (it scales to fit any window); phones and tablets get the phone layout
+  const isMobile = matchMedia('(pointer:coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+  const autoTV=()=>!isMobile;
   setTV(params.get('view')==='tv' || (params.get('view')!=='phone' && autoTV()));
   addEventListener('resize',()=>{ if(!params.get('view')) setTV(autoTV()); else fit(); });
   $('tvBtn').addEventListener('click',()=>setTV(true));
@@ -783,7 +788,6 @@ body.tv .bar{display:none}
   $('fsBtn').addEventListener('click',async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} });
   // Full screen by default on computers and TVs (not phones or tablets). Browsers only allow it after a click
   // or key press, so the first one anywhere on the page switches it on. On the Pi, Chrome's kiosk mode does it at start.
-  const isMobile = matchMedia('(pointer:coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
   if(!isMobile && document.documentElement.requestFullscreen && params.get('fullscreen')!=='off'){
     const goFull=()=>{ if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{}); };
     addEventListener('pointerdown',goFull,{once:true}); addEventListener('keydown',goFull,{once:true});

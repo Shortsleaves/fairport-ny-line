@@ -5,6 +5,7 @@ A home dashboard for the Rochester metro, centered on Perinton, NY, in a 1970s/8
 - `index.html` is the board. Add `?demo` to the address to see sample data, `?view=tv` or `?view=phone` to force a layout, `?tab=planes|trains|autos` to start on a tab, `?fullscreen=off` to skip full screen. On computers the first click or key press goes full screen.
 - `preview.html` only forwards old preview links to the main page.
 - `scripts/collect.py` runs every 15 minutes on GitHub Actions and saves `data/amtrak.json`, `data/weather.json`, `data/canal.json`, `data/boats.json` and `data/traffic.json`.
+- Live planes come through a small relay, `relay/plane-relay.js`, run as a free Cloudflare Worker, because the plane feeds don't let other websites read them directly. Its address goes in `PLANE_RELAY` in `index.html`.
 - Boats need a free key from aisstream.io, saved as the repository secret `AISSTREAM_API_KEY`.
 - Roads (crashes, closures, roadwork and road cameras) need a free 511NY developer key, saved as the repository secret `NY511_API_KEY`.
 - Canal season dates are set in `index.html` (`SEASON`). Update them each year from the Canal Corporation's notice.
