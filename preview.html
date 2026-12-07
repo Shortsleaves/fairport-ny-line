@@ -94,6 +94,10 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .late{color:var(--red)}
 .line2{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-top:1px dashed #b9a988;padding-top:5px}
 .line2 span:last-child{text-align:right}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) auto 58px;gap:10px;font-size:13px}
+.arow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow span:last-child{text-align:right;font-family:'IBM Plex Mono',monospace}
+.pin.hot i{background:var(--red)}
 .flap{display:grid;grid-template-columns:72px 1fr 64px 112px;gap:3px;font-size:12px;font-weight:600}
 .flap span{background:var(--deep);color:var(--ink);border-radius:3px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #000}
 .flap span.hot{color:var(--redtxt)}
@@ -243,9 +247,15 @@ body.tv .bar{display:none}
     </div>
     <div class="col">
       <div class="tk">
-        <div class="phead"><span class="ey mono">ROCHESTER ROADS</span><span class="note">511NY</span></div>
-        <div class="h1 disp">Waiting on the 511NY key</div>
-        <div class="empty">Crashes, closures and roadwork near Perinton will show here, closest first, once the free 511NY developer key is added. The two road cameras below switch on at the same time.</div>
+        <div class="phead"><span class="ey mono">NEAR PERINTON · ROADS</span><span class="note" id="aNote">511NY</span></div>
+        <div class="big">
+          <div><div class="h1 disp" id="aName">Waiting on the 511NY key</div><div class="nsub" id="aSub2">Crashes, closures and roadwork within 10 miles of home show here, closest first, once the 511NY key is added.</div></div>
+          <div class="count mono" id="aDist"></div>
+        </div>
+      </div>
+      <div class="tk" id="aMore" hidden>
+        <div class="phead"><span class="ey mono">ALSO NEARBY</span><span class="note" id="aCount"></span></div>
+        <div class="rows" id="aRows"></div>
       </div>
     </div>
   </section>
@@ -261,7 +271,7 @@ body.tv .bar{display:none}
     <button type="button" id="fsBtn">Full screen</button>
   </div>
 
-  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), routes from <a href="https://www.adsbdb.com">adsbdb</a>. Cameras: <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, Fairport village cameras, <a href="https://www.rocairport.com/webcam">ROC Airport</a>, <a href="https://www.cs.rochester.edu/u/nelson/weatherbot/sky.html">University of Rochester weatherbot</a>.</div>
+  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), routes from <a href="https://www.adsbdb.com">adsbdb</a>. Roads: 511NY. Cameras: <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, Fairport village cameras, <a href="https://www.rocairport.com/webcam">ROC Airport</a>, <a href="https://www.cs.rochester.edu/u/nelson/weatherbot/sky.html">University of Rochester weatherbot</a>.</div>
 </div>
 
 <script>
@@ -329,7 +339,8 @@ body.tv .bar{display:none}
       const img=document.createElement('img'); img.alt=c.name; el.append(img);
       const tag=document.createElement('div'); tag.className='camtag'; const s=document.createElement('span'); s.className='still mono'; tag.append(s); el.append(tag);
       if(demo){ img.remove(); s.textContent='STILL PHOTO'; el.insertAdjacentHTML('beforeend','<div class="camempty">'+c.name+' shows here</div>'); }
-      const load=()=>{ if(demo) return; img.src=c.src+(c.src.includes('?')?'&':'?')+'t='+Date.now(); s.textContent='STILL · REFRESHED '+fmt(new Date()); };
+      if(!demo && !c.src){ img.remove(); el.insertAdjacentHTML('beforeend','<div class="camempty">No picture link for this camera yet</div>'); }
+      const load=()=>{ if(demo || !c.src) return; img.src=c.src+(c.src.includes('?')?'&':'?')+'t='+Date.now(); s.textContent='STILL · REFRESHED '+fmt(new Date()); };
       img.onerror=()=>{ img.remove(); if(!el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty">This camera didn\'t load. Its site may not allow other pages to show it.</div>'); };
       load(); clearInterval(stillTimer); stillTimer=setInterval(()=>{ if(CAMS[board][camPick[board]]===c && !$('v-'+board).hidden) load(); },60000);
     } else {
@@ -357,7 +368,7 @@ body.tv .bar{display:none}
   function steer(){
     const now=Date.now(), tv=document.body.classList.contains('tv');
     if(tv && now>=holdUntil){
-      const hot = ['trains','planes','autos'].filter(x=>triggers[x]);   // trains first if both are happening
+      const hot = ['autos','trains','planes'].filter(x=>triggers[x]);   // a new crash nearby first, then trains, then planes
       if(triggers[current]) why = triggers[current];                       // stay while it's still happening
       else if(hot.length && now-shownAt>=MIN_STAY_MS){ show(hot[0], triggers[hot[0]]); rotateAt=now+ROTATE_MS; }  // trains first if both
       else if(now>=rotateAt){ show(ORDER[(ORDER.indexOf(current)+1)%3], 'ROTATES EVERY 5 MIN'); rotateAt=now+ROTATE_MS; }
@@ -557,13 +568,76 @@ body.tv .bar{display:none}
       } else { mm.label.textContent=t?'Amtrak '+t.num+' · position not in the feed yet':'No Amtrak train to follow right now'; mm.m.setView([HOME.lat,HOME.lon],12); }
     }
     if(board==='autos'){
-      mm.label.textContent='Crashes and closures show here once the 511NY key is in';
-      mm.m.fitBounds([[43.02,-77.80],[43.28,-77.36]]);
+      const ev=(traffic&&traffic.events)||[], cams=CAMS.autos.filter(c=>isFinite(c.lat));
+      for(const c of cams) pin(c.lat,c.lon,'CAM','dim').addTo(mm.layer);
+      for(const e of ev) pin(e.lat,e.lon,evWord(e).toUpperCase(),'hot').addTo(mm.layer);
+      if(!traffic||traffic.note){ mm.label.textContent='Crashes and closures show here once the 511NY key is in'; mm.m.fitBounds([[43.02,-77.80],[43.28,-77.36]]); }
+      else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const near=ev.filter(e=>e.miles<=6); fitMap(mm,[HOME,...(near.length?near:ev.slice(0,3))],13); }
     }
   }
   async function loadBoats(){
     if(demo){ boats=[]; return; }
     try{ const r=await fetch('data/boats.json',{cache:'no-store'}); boats=r.ok?((await r.json()).boats||[]):[]; }catch(e){ boats=[]; }
+  }
+
+
+  // ---------- Roads (511NY, saved by the GitHub job into data/traffic.json) ----------
+  let traffic=null;
+  const TYPE_WORD = t => /accident|incident|crash/i.test(t||'')?'Crash':/closure|closed/i.test(t||'')?'Closure':/roadwork|construction/i.test(t||'')?'Roadwork':/special/i.test(t||'')?'Event':/disabled/i.test(t||'')?'Disabled vehicle':(t||'Notice');
+  const evWord = e => /disabled/i.test(e.desc||'')?'Disabled vehicle':/closed|closure/i.test(e.desc||'')&&!/lane/i.test(e.desc||'')?'Closure':TYPE_WORD(e.type);
+  const roadOf = e => { const d={Northbound:'NB',Southbound:'SB',Eastbound:'EB',Westbound:'WB'}[e.dir]||''; return [e.road||'Road', d].filter(Boolean).join(' '); };
+  function demoTraffic(){
+    const n=Date.now(), iso=m=>new Date(n-m*60000).toISOString();
+    return {events:[
+      {type:'accidentsAndIncidents',road:'I-490',dir:'Eastbound',desc:'Crash at Exit 26 (Bushnell\'s Basin), right lane blocked',reported:iso(12),lat:43.072,lon:-77.488,miles:3.0},
+      {type:'roadwork',road:'NY-31F',dir:'Both directions',desc:'Roadwork near Fairport Rd, alternating one-way traffic',reported:iso(600),lat:43.105,lon:-77.475,miles:1.8},
+      {type:'accidentsAndIncidents',road:'I-590',dir:'Southbound',desc:'Disabled vehicle at Winton Rd, shoulder blocked',reported:iso(25),lat:43.125,lon:-77.565,miles:6.6},
+      {type:'closures',road:'Main St',dir:'Both directions',desc:'Closed for water main work at West Ave',reported:iso(300),lat:43.099,lon:-77.444,miles:0.3}
+    ], cameras:[
+      {name:'Ayrault Rd at Turk Hill Rd', pick:'Ayrault at Turk Hill', url:'', lat:43.072, lon:-77.458, miles:2.0},
+      {name:'I-390 at Airport Tunnel', pick:'I-390 Airport Tunnel', url:'', lat:43.118, lon:-77.655, miles:11.0},
+      {name:'I-490 at Bushnell\'s Basin', pick:null, url:'', lat:43.07, lon:-77.49, miles:3.2}
+    ]};
+  }
+  async function loadTraffic(){
+    if(demo) traffic=demoTraffic();
+    else { try{ const r=await fetch('data/traffic.json',{cache:'no-store'}); traffic=r.ok?await r.json():null; }catch(e){ traffic=null; } }
+    // Road cameras become tabs once 511NY sends them: the two picked ones first, then the closest, up to 4
+    const cams=(traffic&&traffic.cameras||[]).slice(0,3);
+    if(cams.length){
+      const short=c=>{ if(c.pick) return c.pick.toUpperCase(); const w=(c.name||'CAMERA').replace(/\s+at\s+/i,' @ ').toUpperCase().split(' '); let out=''; for(const x of w){ if((out+' '+x).trim().length>20) break; out=(out+' '+x).trim(); } return out.replace(/ @$/,''); };
+      const next=cams.map(c=>({tab:short(c), kind:'still', name:c.name, src:c.url, lat:c.lat, lon:c.lon}));
+      if(JSON.stringify(next.map(c=>c.src+c.tab))!==JSON.stringify(CAMS.autos.map(c=>c.src+c.tab))){
+        CAMS.autos=next; const sb=$('aSub'); sb.textContent='';
+        CAMS.autos.forEach((c,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=c.tab; b.title=c.name; b.addEventListener('click',()=>showCam('autos',i)); sb.append(b); });
+        if(camPick.autos>=CAMS.autos.length) camPick.autos=0;
+        if(current==='autos') showCam('autos',camPick.autos); else $('aSub').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed',j===camPick.autos?'true':'false'));
+      }
+    }
+    renderTraffic(); if(current==='autos') drawMap('autos');
+  }
+  function renderTraffic(){
+    triggers.autos=null;
+    const keyless = !traffic || traffic.note;
+    if(keyless){ $('aName').textContent='Waiting on the 511NY key'; $('aSub2').textContent='Crashes, closures and roadwork within 10 miles of home show here, closest first, once the 511NY key is added.'; $('aDist').textContent=''; $('aMore').hidden=true; return; }
+    const ev=(traffic.events||[]).slice().sort((a,b)=>a.miles-b.miles);
+    // Crashes and closures first, then the rest
+    const urgent=ev.filter(e=>/Crash|Closure|Disabled/.test(evWord(e))), rest=ev.filter(e=>!urgent.includes(e)), list=urgent.concat(rest);
+    const top=list[0];
+    if(!top){ $('aName').textContent='Roads are clear'; $('aSub2').textContent='No crashes, closures or roadwork within 10 miles of home'; $('aDist').textContent=''; $('aMore').hidden=true; }
+    else {
+      $('aName').textContent=evWord(top)+' · '+roadOf(top);
+      const rp=top.reported?new Date(top.reported):null;
+      $('aSub2').textContent=(top.desc||'')+(rp&&!isNaN(rp)?' · posted '+fmt(rp):'');
+      $('aDist').textContent=top.miles<10?top.miles.toFixed(1)+' MI':Math.round(top.miles)+' MI';
+      const rows=$('aRows'); rows.textContent='';
+      for(const e of list.slice(1,4)){ const r=document.createElement('div'); r.className='arow'; [roadOf(e), evWord(e), e.miles.toFixed(1)+' mi'].forEach(v=>{const s=document.createElement('span'); s.textContent=v; r.append(s);}); rows.append(r); }
+      $('aMore').hidden=list.length<2; $('aCount').textContent=list.length+' within 10 mi';
+    }
+    $('aNote').textContent='511NY'+(traffic.updated&&!demo?' · '+fmt(new Date(traffic.updated)):'');
+    // Jump to this tab: a new crash or closure within 5 miles, posted in the last 30 minutes
+    const fresh=ev.find(e=>/Crash|Closure/.test(evWord(e)) && e.miles<=5 && e.reported && Date.now()-new Date(e.reported)<30*60000);
+    if(fresh) triggers.autos='AUTOMOBILES FIRST · '+evWord(fresh).toUpperCase()+' ON '+(fresh.road||'ROAD').toUpperCase()+' '+fresh.miles.toFixed(1)+' MI AWAY';
   }
 
   // ---------- Weather now (National Weather Service, saved by the GitHub job) ----------
@@ -632,9 +706,9 @@ body.tv .bar{display:none}
   (async()=>{ try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch(e){} })();
 
   show(params.get('tab') && ORDER.includes(params.get('tab')) ? params.get('tab') : 'planes', 'ROTATES EVERY 5 MIN'); rotateAt=Date.now()+ROTATE_MS;
-  loadBoats(); loadTrains(); loadFreight(); loadCanal(); loadWeather(); loadTen(); loadPlanes(); tick(); setTimeout(()=>drawMap(current),300);
+  loadBoats(); loadTraffic(); loadTrains(); loadFreight(); loadCanal(); loadWeather(); loadTen(); loadPlanes(); tick(); setTimeout(()=>drawMap(current),300);
   setInterval(tick,1000);
-  setInterval(()=>{ loadBoats(); loadTrains(); loadFreight(); loadCanal(); loadWeather(); }, REFRESH_MS);
+  setInterval(()=>{ loadBoats(); loadTraffic(); loadTrains(); loadFreight(); loadCanal(); loadWeather(); }, REFRESH_MS);
   setInterval(loadPlanes, PLANE_MS);
   setInterval(loadTen, 30*60000);
 }

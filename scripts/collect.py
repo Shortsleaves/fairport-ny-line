@@ -241,8 +241,90 @@ def boats():
         print("boats failed:", e)
 
 
+# ---------- Roads (511NY) ----------
+# Home point rounded to about half a mile, same as the board, so the exact house isn't in public files.
+HOME = (43.10, -77.44)
+EVENT_MILES = 10      # crashes, closures and roadwork kept within this distance of home
+CAMERA_MILES = 15     # cameras kept within this distance
+# Cameras Andrew picked; matched by name so they come first in the camera tabs
+WANTED_CAMS = [("Ayrault at Turk Hill", re.compile(r"Ayrault.*Turk Hill|Turk Hill.*Ayrault", re.I)),
+               ("I-390 Airport Tunnel", re.compile(r"(I-?390|390).*(Airport|Tunnel)|(Airport|Tunnel).*(I-?390|390)", re.I))]
+
+
+def miles(lat1, lon1, lat2, lon2):
+    from math import radians, sin, cos, asin, sqrt
+    dl, dn = radians(lat2 - lat1), radians(lon2 - lon1)
+    h = sin(dl / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dn / 2) ** 2
+    return 2 * 3958.8 * asin(sqrt(h))
+
+
+def when(v):
+    """511NY dates come as epoch seconds or as text; return ISO text or None."""
+    if v in (None, ""):
+        return None
+    try:
+        return datetime.fromtimestamp(int(v), timezone.utc).isoformat()
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def traffic():
+    key = os.environ.get("NY511_API_KEY", "").strip()
+    old = load("traffic.json")
+    if not key:
+        save("traffic.json", {"updated": NOW.isoformat(), "note": "No 511NY key set yet", "events": [], "cameras": []})
+        print("traffic: skipped (no key)")
+        return
+    out = {"updated": NOW.isoformat(), "events": old.get("events", []), "cameras": old.get("cameras", [])}
+    try:
+        r = requests.get("https://511ny.org/api/getevents", params={"key": key, "format": "json"}, headers=UA, timeout=45)
+        r.raise_for_status()
+        ev = []
+        for e in r.json():
+            lat, lon = e.get("Latitude"), e.get("Longitude")
+            if lat is None or lon is None:
+                continue
+            d = miles(HOME[0], HOME[1], float(lat), float(lon))
+            if d > EVENT_MILES:
+                continue
+            ev.append({"id": e.get("ID"), "type": e.get("EventType"), "subtype": e.get("EventSubType"),
+                       "road": e.get("RoadwayName"), "dir": e.get("DirectionOfTravel"),
+                       "desc": e.get("Description"), "lanes": e.get("LanesAffected"),
+                       "reported": when(e.get("Reported") or e.get("StartDate")), "updatedAt": when(e.get("LastUpdated")),
+                       "lat": float(lat), "lon": float(lon), "miles": round(d, 1)})
+        out["events"] = sorted(ev, key=lambda x: x["miles"])
+        print(f"traffic: {len(ev)} events within {EVENT_MILES} mi")
+    except Exception as e:
+        out["error"] = f"{NOW.isoformat()} events: {e}"
+        print("traffic events failed:", e)
+    try:
+        r = requests.get("https://511ny.org/api/getcameras", params={"key": key, "format": "json"}, headers=UA, timeout=45)
+        r.raise_for_status()
+        cams = []
+        for c in r.json():
+            lat, lon = c.get("Latitude"), c.get("Longitude")
+            if lat is None or lon is None or c.get("Disabled") or c.get("Blocked"):
+                continue
+            d = miles(HOME[0], HOME[1], float(lat), float(lon))
+            name = c.get("Name") or c.get("RoadwayName") or "Camera"
+            pick = next((label for label, rx in WANTED_CAMS if rx.search(name)), None)
+            if d > CAMERA_MILES and not pick:
+                continue
+            cams.append({"id": c.get("ID"), "name": name, "pick": pick, "url": c.get("Url"), "video": c.get("VideoUrl"),
+                         "lat": float(lat), "lon": float(lon), "miles": round(d, 1)})
+        cams.sort(key=lambda x: (x["pick"] is None, x["miles"]))
+        out["cameras"] = cams[:12]
+        found = [c["pick"] for c in cams if c["pick"]]
+        print(f"traffic: {len(cams)} cameras nearby; picked found: {found or 'none'}")
+    except Exception as e:
+        out["error"] = f"{NOW.isoformat()} cameras: {e}"
+        print("traffic cameras failed:", e)
+    save("traffic.json", out)
+
+
 if __name__ == "__main__":
     amtrak()
     weather()
     canal()
     boats()
+    traffic()
