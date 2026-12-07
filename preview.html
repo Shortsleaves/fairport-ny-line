@@ -466,8 +466,12 @@ body.tv .bar{display:none}
   setInterval(()=>{ if(current) fitCol(current); },3000);
   // Keep the boards out of sight until the fonts are in and the rows are trimmed to fit, so they never show big and then shrink
   document.body.classList.add('fitting');
-  (document.fonts&&document.fonts.ready||Promise.resolve()).then(()=>setTimeout(()=>{ try{ if(current) fitCol(current); }catch(e){} document.body.classList.remove('fitting'); },150));
-  setTimeout(()=>document.body.classList.remove('fitting'),4000);   // never stay hidden   // fonts and pictures can finish loading after a render and push things down
+  const fitStart=Date.now(), fitPoll=setInterval(()=>{
+    try{ if(current) fitCol(current); }catch(e){}
+    const v=current&&$('v-'+current), col=v&&v.querySelector('.col:last-child'), box=current&&ROWBOX[current]&&$(ROWBOX[current]);
+    const ready=col && box && box.children.length && document.body.classList.contains('tv') ? col.scrollHeight<=col.clientHeight+1 : (box&&box.children.length);
+    if(ready || Date.now()-fitStart>8000){ document.body.classList.remove('fitting'); clearInterval(fitPoll); }   // never stay hidden past 8 s
+  },150);   // fonts and pictures can finish loading after a render and push things down
   function show(tab, reason){
     if(current!==tab){
       for(const x of ORDER) $('v-'+x).hidden = x!==tab;
