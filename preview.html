@@ -107,6 +107,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .late{color:var(--red)}
 .line2{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-top:1px dashed #b9a988;padding-top:5px}
+body.fitting #flaps,body.fitting #rows,body.fitting #aRows{visibility:hidden}
 .tk.duo{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:5px;align-items:baseline;padding:6px 16px}
 .tk.duo .line2{border-top:0;padding-top:0}
 .line2 span:last-child{text-align:right}
@@ -462,7 +463,11 @@ body.tv .bar{display:none}
       const prev=last.classList.contains('adet')?last.previousElementSibling:null; last.remove(); if(prev) prev.remove();
     }
   }
-  setInterval(()=>{ if(current) fitCol(current); },3000);   // fonts and pictures can finish loading after a render and push things down
+  setInterval(()=>{ if(current) fitCol(current); },3000);
+  // Keep the boards out of sight until the fonts are in and the rows are trimmed to fit, so they never show big and then shrink
+  document.body.classList.add('fitting');
+  (document.fonts&&document.fonts.ready||Promise.resolve()).then(()=>setTimeout(()=>{ try{ if(current) fitCol(current); }catch(e){} document.body.classList.remove('fitting'); },150));
+  setTimeout(()=>document.body.classList.remove('fitting'),4000);   // never stay hidden   // fonts and pictures can finish loading after a render and push things down
   function show(tab, reason){
     if(current!==tab){
       for(const x of ORDER) $('v-'+x).hidden = x!==tab;
