@@ -611,6 +611,7 @@ body.tv .bar{display:none}
     try{ m=new maplibregl.Map({container:host, style:MAP_STYLE, center:[HOME.lon,HOME.lat], zoom:10, interactive:false, attributionControl:{compact:true}, fadeDuration:0}); }
     catch(e){ box.insertAdjacentHTML('beforeend','<div class="mapnote">This screen can\'t draw the map (it needs WebGL).</div>'); return null; }
     const mm={m, label:sp, markers:[], ready:new Promise(res=>m.on('load',()=>{
+      const at=box.querySelector('.maplibregl-ctrl-attrib'); if(at){ at.classList.remove('maplibregl-compact-show'); at.removeAttribute('open'); }
       paintMap(m,board);
       m.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
       m.addLayer({id:'route',type:'line',source:'route',paint:{'line-color':'#d9583b','line-width':2.5,'line-dasharray':[2,2]}});
@@ -634,11 +635,9 @@ body.tv .bar{display:none}
     const mm=mapFor(board); if(!mm) return;
     await mm.ready; mm.m.resize();
     mm.markers.forEach(k=>k.remove()); mm.markers=[]; setRoute(mm,[]);
-    pin(mm,HOME.lat,HOME.lon,'HOME','home');
+    if(board!=='planes') pin(mm,HOME.lat,HOME.lon,'HOME','home');
     if(board==='planes'){
-      pin(mm,ROC.lat,ROC.lon,'ROC');
-      for(const p of planes) if(p!==selected && p.alt_baro!=='ground') pin(mm,p.lat,p.lon,'','dim');
-      if(!selected){ mm.label.textContent='No aircraft to follow right now'; fitMap(mm,[HOME,ROC]); return; }
+      if(!selected){ pin(mm,ROC.lat,ROC.lon,'ROC'); mm.label.textContent='No aircraft to follow right now'; fitMap(mm,[HOME,ROC]); return; }
       const sel=selected, n=nameOf(sel);
       glyph(mm,sel.lat,sel.lon,PLANE_SVG,(sel.track||0)-90);
       const rt=await getRoute(n.cs);
@@ -647,10 +646,10 @@ body.tv .bar{display:none}
         const [a,b]=rt; setRoute(mm,[a,sel,b]);
         pin(mm,a.lat,a.lon,a.iata); pin(mm,b.lat,b.lon,b.iata);
         mm.label.textContent=n.cs+' · '+a.iata+' '+(a.city||'')+' → '+b.iata+' '+(b.city||'')+' · usual route';
-        fitMap(mm,[a,b,sel,HOME],9);
+        fitMap(mm,[a,b,sel],9);
       } else {
         mm.label.textContent=n.cs+' · '+n.type+' · no route on file'+(/^[A-Z]{3}\d/.test(n.cs)?'':' (private flight)');
-        fitMap(mm,[sel,HOME,ROC],11);
+        pin(mm,ROC.lat,ROC.lon,'ROC'); fitMap(mm,[sel,ROC],11);
       }
     }
     if(board==='trains'){
