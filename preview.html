@@ -12,8 +12,14 @@
 /* Planes, Trains & Automobiles: PREVIEW. 1980s travel look: navy, cream tickets, sunset stripe, road-map lines.
    The live board (index.html) is untouched until this is approved. */
 :root{--bg:#13283a;--deep:#0e1f2d;--line:#3c5a6e;--ink:#f3ead8;--paper:#f3ead8;--paperink:#13283a;--soft:#c9bfa9;--mute:#9fb0bd;--tan:#8a7a5c;--red:#d9583b;--org:#e88a4f;--teal:#2f8f8a;--redtxt:#f2a08f}
+/* Each board has its own 1970s/80s travel palette. Cream tickets stay the same on all three.
+   --bg page, --deep dark tiles, --line borders, --red hot accent, --org second accent, --teal third stripe color */
+body.t-planes{--bg:#12284a;--deep:#0b1c36;--line:#3b5a80;--red:#e0613d;--org:#ef9455;--teal:#5aa9d6;--soft:#c6c3b4;--mute:#9db0c6;--redtxt:#f4a98f}
+body.t-trains{--bg:#183229;--deep:#0f221b;--line:#3f5d4f;--red:#c4562b;--org:#de8a3e;--teal:#8f3b24;--soft:#cdc3a8;--mute:#a3b5a7;--redtxt:#f0a882}
+body.t-autos{--bg:#2a1d16;--deep:#1c130e;--line:#5a4334;--red:#d9672a;--org:#a4ad4a;--teal:#b0482b;--soft:#d4c5aa;--mute:#b9a690;--redtxt:#f2a77e}
+html,body,.subtabs button,.day,.tabs button{transition:background-color .6s,border-color .6s,color .6s}
 *{box-sizing:border-box;min-width:0}
-html{background:var(--bg)}
+html{background:#13283a}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
 .mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
 .disp{font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:800}
@@ -73,7 +79,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (max-width:520px){body:not(.tv) .tabs button svg{display:none}}
 .subtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .subtabs button{font-size:11px;letter-spacing:.5px;min-height:34px;padding:5px 4px}
-.subtabs button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink);background:#1c3446}
+.subtabs button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink);background:var(--line)}
 .tk{position:relative;background:var(--paper);color:var(--paperink);border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
 .tk::before,.tk::after{content:"";position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--bg)}
 .tk::before{left:-7px}.tk::after{right:-7px}
@@ -362,6 +368,7 @@ body.tv .bar{display:none}
     if(current!==tab){
       for(const x of ORDER) $('v-'+x).hidden = x!==tab;
       $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.tab===tab?'true':'false'));
+      document.body.classList.remove('t-planes','t-trains','t-autos'); document.body.classList.add('t-'+tab);
       current=tab; shownAt=Date.now(); showCam(tab, camPick[tab]); setTimeout(()=>drawMap(tab),60);
     }
     why = reason || '';
