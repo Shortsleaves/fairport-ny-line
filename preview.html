@@ -65,7 +65,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .cam iframe,.cam video{pointer-events:none}
 .cam{cursor:zoom-in}
 .cam.big{position:fixed;z-index:2001;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,166vh);height:auto;cursor:zoom-out;box-shadow:0 24px 70px rgba(0,0,0,.65)}
-body.tv .cam.big{width:1060px}
+body.tv .view .cam.big{width:1060px;height:596px;aspect-ratio:auto}
 .camshade{position:fixed;inset:-50vh -50vw;z-index:2000;background:rgba(8,12,16,.72);cursor:zoom-out}
 .cam.big::after{content:"TAP TO CLOSE";position:absolute;right:10px;bottom:8px;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#f3ead8;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:4px;pointer-events:none}
 .camph{visibility:hidden}
