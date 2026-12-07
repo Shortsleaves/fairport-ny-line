@@ -63,6 +63,12 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .cam{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;border:2px solid var(--paper);background:var(--deep)}
 .cam iframe,.cam img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
 .cam iframe,.cam video{pointer-events:none}
+.cam{cursor:zoom-in}
+.cam.big{position:fixed;z-index:2001;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,166vh);height:auto;cursor:zoom-out;box-shadow:0 24px 70px rgba(0,0,0,.65)}
+body.tv .cam.big{width:1060px}
+.camshade{position:fixed;inset:-50vh -50vw;z-index:2000;background:rgba(8,12,16,.72);cursor:zoom-out}
+.cam.big::after{content:"TAP TO CLOSE";position:absolute;right:10px;bottom:8px;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#f3ead8;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:4px;pointer-events:none}
+.camph{visibility:hidden}
 .camtag{position:absolute;left:8px;top:8px;display:flex;gap:6px;pointer-events:none}
 .live{font-size:11px;font-weight:600;background:var(--red);color:#fff;padding:1px 6px;border-radius:3px}
 .still{font-size:11px;font-weight:600;background:rgba(14,31,45,.85);color:var(--ink);padding:1px 6px;border-radius:3px}
@@ -445,6 +451,18 @@ body.tv .bar{display:none}
     }
     $(sub[board]).querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed', j===i?'true':'false'));
   }
+  // Tap a camera to see it big; tap again (or anywhere, or Esc) to put it back. It also goes back on its own after 2 minutes or when the tab changes.
+  let bigCam=null, bigTimer=null;
+  function closeCam(){ if(!bigCam) return; const {el,ph,shade}=bigCam; el.classList.remove('big'); ph.remove(); shade.remove(); bigCam=null; clearTimeout(bigTimer); }
+  function openCam(el){
+    closeCam();
+    const ph=document.createElement('div'); ph.className='cam camph'; el.after(ph);
+    const shade=document.createElement('div'); shade.className='camshade'; shade.addEventListener('click',closeCam);
+    $('stage').append(shade); el.classList.add('big'); bigCam={el,ph,shade};
+    bigTimer=setTimeout(closeCam,120000);
+  }
+  for(const b of ['tCam','pCam','aCam']) $(b).addEventListener('click',e=>{ const el=$(b); if(el.classList.contains('big')) closeCam(); else openCam(el); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeCam(); });
   for(const board in CAMS){
     CAMS[board].forEach((c,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=c.tab; b.title=c.name; b.addEventListener('click',()=>showCam(board,i)); $(sub[board]).append(b); });
   }
@@ -478,6 +496,7 @@ body.tv .bar{display:none}
   },150);   // fonts and pictures can finish loading after a render and push things down
   function show(tab, reason){
     if(current!==tab){
+      closeCam();
       for(const x of ORDER) $('v-'+x).hidden = x!==tab;
       $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.tab===tab?'true':'false'));
       document.body.classList.remove('t-planes','t-trains','t-autos'); document.body.classList.add('t-'+tab);
@@ -1104,7 +1123,7 @@ body.tv .bar{display:none}
   setTV(params.get('view')==='tv' || (params.get('view')!=='phone' && autoTV()));
   addEventListener('resize',()=>{ if(!params.get('view')) setTV(autoTV()); else fit(); });
   $('tvBtn').addEventListener('click',()=>setTV(true));
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.body.classList.contains('tv')&&!params.get('view')) setTV(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!bigCam&&document.body.classList.contains('tv')&&!params.get('view')) setTV(false); });
   $('fsBtn').addEventListener('click',async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} });
   // Full screen by default on computers and TVs (not phones or tablets). Browsers only allow it after a click
   // or key press, so the first one anywhere on the page switches it on. On the Pi, Chrome's kiosk mode does it at start.
