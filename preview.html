@@ -6,6 +6,8 @@
 <title>Planes, Trains & Automobiles</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
 /* Planes, Trains & Automobiles: PREVIEW. 1980s travel look: navy, cream tickets, sunset stripe, road-map lines.
    The live board (index.html) is untouched until this is approved. */
@@ -54,6 +56,21 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .live{font-size:11px;font-weight:600;background:var(--red);color:#fff;padding:1px 6px;border-radius:3px}
 .still{font-size:11px;font-weight:600;background:rgba(14,31,45,.85);color:var(--ink);padding:1px 6px;border-radius:3px}
 .camempty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:13px;color:var(--mute);line-height:1.4}
+.map2{position:relative;width:100%;aspect-ratio:16/10;border-radius:8px;overflow:hidden;border:2px solid var(--paper);background:#e9e0cc}
+.map2 .leaflet-container{position:absolute;inset:0;background:#e9e0cc;font-family:Inter,system-ui,sans-serif}
+.map2 .leaflet-tile-pane{filter:sepia(.35) saturate(.8) contrast(.95)}
+.map2 .leaflet-control-attribution{font-size:10px;background:rgba(243,234,216,.85);color:#5d6b74}
+.map2 .leaflet-control-attribution a{color:#5d6b74}
+.maplabel{position:absolute;left:8px;bottom:22px;right:8px;z-index:500;pointer-events:none;display:flex}
+.maplabel span{font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.5px;background:var(--deep);color:var(--ink);padding:3px 7px;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mapnote{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#5d6b74;text-align:center;padding:16px;z-index:400}
+.pin{font:600 10px 'IBM Plex Mono',monospace;color:var(--paperink);white-space:nowrap;text-shadow:0 0 3px #f3ead8,0 0 3px #f3ead8}
+.pin i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--paperink);border:2px solid #f3ead8;vertical-align:-1px;margin-right:3px}
+.pin.home i{background:var(--teal)}
+.pin.dim i{width:7px;height:7px;background:#5d6b74;border-width:1px}
+.flap{cursor:pointer}
+.flap.sel span{outline:2px solid var(--red);outline-offset:-2px}
+@media (max-width:520px){body:not(.tv) .tabs button svg{display:none}}
 .subtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .subtabs button{font-size:11px;letter-spacing:.5px;min-height:34px;padding:5px 4px}
 .subtabs button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink);background:#1c3446}
@@ -110,14 +127,24 @@ body.tv .clock{font-size:32px}
 body.tv .tabrow{flex-direction:row;align-items:center;gap:20px}
 body.tv .tabs{flex:0 0 600px}
 body.tv .status{flex:1 1 auto;font-size:12px}
-body.tv .view{flex-direction:row;gap:22px;height:392px}
-body.tv .view>.col:first-child{flex:0 0 600px}
+.main{display:flex;flex-direction:column;gap:12px}
+body.tv .main{display:grid;grid-template-columns:480px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;column-gap:22px;row-gap:10px;flex:1 1 auto;min-height:0}
+body.tv .main>.view{display:contents}
+body.tv .view>.col:first-child{grid-column:1;grid-row:1/3;min-height:0}
+body.tv .view>.col:last-child{grid-column:2;grid-row:1;min-height:0}
+body.tv .main>section[aria-label]{grid-column:2;grid-row:2}
+body.tv .view .map2{flex:1 1 auto;aspect-ratio:auto;min-height:0}
 body.tv .view>.col:last-child{flex:1 1 auto}
-body.tv .cam{width:600px;height:338px;aspect-ratio:auto}
+body.tv .cam{flex:none;width:480px;height:270px;aspect-ratio:auto}
 body.tv .subtabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+body.tv .subtabs button{letter-spacing:0;padding:5px 2px}
 body.tv .h1{font-size:34px}
 body.tv .count{font-size:38px}
-body.tv .ten{grid-template-columns:repeat(10,minmax(0,1fr))}
+body.tv .ten{grid-template-columns:repeat(5,minmax(0,1fr))}
+body.tv .day{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:0 6px;padding:4px}
+body.tv .day .dn{flex:1 1 100%}
+body.tv .day svg{width:18px;height:18px}
+body.tv .tenhead{margin-bottom:4px}
 body.tv .bar{display:none}
 </style>
 </head>
@@ -148,20 +175,22 @@ body.tv .bar{display:none}
 
   <div class="tabrow">
     <div class="tabs" id="tabs" role="group" aria-label="Choose a board">
-      <button type="button" data-tab="trains"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect x="1" y="1" width="20" height="8" rx="3" fill="currentColor"/><circle cx="6" cy="10.5" r="1.5" fill="currentColor"/><circle cx="16" cy="10.5" r="1.5" fill="currentColor"/></svg>TRAINS</button>
       <button type="button" data-tab="planes"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 6h20M8 6L5 1M8 6l-3 5M18 6l2-3M18 6l2 3" stroke="currentColor" stroke-width="2" fill="none"/></svg>PLANES</button>
-      <button type="button" data-tab="autos"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 9V6l3-4h10l4 4h3v3z" fill="currentColor"/><circle cx="6" cy="10" r="1.8" fill="var(--bg)"/><circle cx="16" cy="10" r="1.8" fill="var(--bg)"/></svg>AUTOS</button>
+      <button type="button" data-tab="trains"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect x="1" y="1" width="20" height="8" rx="3" fill="currentColor"/><circle cx="6" cy="10.5" r="1.5" fill="currentColor"/><circle cx="16" cy="10.5" r="1.5" fill="currentColor"/></svg>TRAINS</button>
+      <button type="button" data-tab="autos"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 9V6l3-4h10l4 4h3v3z" fill="currentColor"/><circle cx="6" cy="10" r="1.8" fill="var(--bg)"/><circle cx="16" cy="10" r="1.8" fill="var(--bg)"/></svg>AUTOMOBILES</button>
     </div>
     <div class="status mono"><span id="why"></span><span id="next"></span></div>
   </div>
 
   <div class="err" id="err" hidden></div>
 
+  <div class="main">
   <!-- TRAINS -->
   <section class="view" id="v-trains">
     <div class="col">
       <div class="cam" id="tCam"></div>
       <div class="subtabs" id="tSub"></div>
+      <div class="map2" id="tMap"></div>
     </div>
     <div class="col">
       <div class="tk" aria-live="polite">
@@ -186,6 +215,7 @@ body.tv .bar{display:none}
     <div class="col">
       <div class="cam" id="pCam"></div>
       <div class="subtabs" id="pSub"></div>
+      <div class="map2" id="pMap"></div>
     </div>
     <div class="col">
       <div class="tk" aria-live="polite">
@@ -209,6 +239,7 @@ body.tv .bar{display:none}
     <div class="col">
       <div class="cam" id="aCam"></div>
       <div class="subtabs" id="aSub"></div>
+      <div class="map2" id="aMap"></div>
     </div>
     <div class="col">
       <div class="tk">
@@ -223,13 +254,14 @@ body.tv .bar{display:none}
     <div class="tenhead mono"><span>10-DAY FORECAST · PERINTON</span><span id="tenNote"></span></div>
     <div class="ten" id="ten"></div>
   </section>
+  </div>
 
   <div class="bar">
     <button type="button" id="tvBtn">TV view</button>
     <button type="button" id="fsBtn">Full screen</button>
   </div>
 
-  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0). Cameras: <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, Fairport village cameras, <a href="https://www.rocairport.com/webcam">ROC Airport</a>, <a href="https://www.cs.rochester.edu/u/nelson/weatherbot/sky.html">University of Rochester weatherbot</a>.</div>
+  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), routes from <a href="https://www.adsbdb.com">adsbdb</a>. Cameras: <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, Fairport village cameras, <a href="https://www.rocairport.com/webcam">ROC Airport</a>, <a href="https://www.cs.rochester.edu/u/nelson/weatherbot/sky.html">University of Rochester weatherbot</a>.</div>
 </div>
 
 <script>
@@ -310,14 +342,14 @@ body.tv .bar{display:none}
   }
 
   // ---------- Tabs, rotation and jumps ----------
-  const ORDER = ['trains','planes','autos'], LABEL = {trains:'TRAINS',planes:'PLANES',autos:'AUTOS'};
+  const ORDER = ['planes','trains','autos'], LABEL = {planes:'PLANES',trains:'TRAINS',autos:'AUTOMOBILES'};
   let current = null, shownAt = 0, holdUntil = 0, rotateAt = 0, why = '';
   const triggers = {trains:null, planes:null, autos:null};   // text when something is happening near home
   function show(tab, reason){
     if(current!==tab){
       for(const x of ORDER) $('v-'+x).hidden = x!==tab;
       $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.tab===tab?'true':'false'));
-      current=tab; shownAt=Date.now(); showCam(tab, camPick[tab]);
+      current=tab; shownAt=Date.now(); showCam(tab, camPick[tab]); setTimeout(()=>drawMap(tab),60);
     }
     why = reason || '';
   }
@@ -325,7 +357,7 @@ body.tv .bar{display:none}
   function steer(){
     const now=Date.now(), tv=document.body.classList.contains('tv');
     if(tv && now>=holdUntil){
-      const hot = ORDER.filter(x=>triggers[x]);
+      const hot = ['trains','planes','autos'].filter(x=>triggers[x]);   // trains first if both are happening
       if(triggers[current]) why = triggers[current];                       // stay while it's still happening
       else if(hot.length && now-shownAt>=MIN_STAY_MS){ show(hot[0], triggers[hot[0]]); rotateAt=now+ROTATE_MS; }  // trains first if both
       else if(now>=rotateAt){ show(ORDER[(ORDER.indexOf(current)+1)%3], 'ROTATES EVERY 5 MIN'); rotateAt=now+ROTATE_MS; }
@@ -337,7 +369,7 @@ body.tv .bar{display:none}
   }
 
   // ---------- Amtrak ----------
-  let trains=[], lastFetch=null;
+  let trains=[], lastFetch=null, nextTrain=null;
   function shape(tr){
     const st=tr.stations||[], i=st.findIndex(s=>s.code==='ROC'); if(i<0) return null;
     const east=st[i+1]&&st[i+1].code==='SYR', west=st[i-1]&&st[i-1].code==='SYR'; if(!east&&!west) return null;
@@ -345,10 +377,10 @@ body.tv .bar{display:none}
     if(east){ const dep=t(roc.dep||roc.schDep||roc.arr||roc.schArr); when=dep&&new Date(dep.getTime()+EAST_MIN*60000); if(roc.dep&&roc.schDep) late=Math.round((t(roc.dep)-t(roc.schDep))/60000); }
     else { const arr=t(roc.arr||roc.schArr||roc.dep||roc.schDep); when=arr&&new Date(arr.getTime()-WEST_MIN*60000); if(roc.arr&&roc.schArr) late=Math.round((t(roc.arr)-t(roc.schArr))/60000); }
     if(!when||isNaN(when)) return null;
-    return {num:String(tr.trainNum||''), name:tr.routeName, dest:tr.destName, east, when, late};
+    return {num:String(tr.trainNum||''), name:tr.routeName, dest:tr.destName, east, when, late, lat:+tr.lat, lon:+tr.lon};
   }
   async function loadTrains(){
-    if(demo){ const n=Date.now(), m=x=>new Date(n+x*60000); trains=[{num:'48',name:'Lake Shore Limited',dest:'New York & Boston',east:true,when:m(3),late:12},{num:'64',name:'Maple Leaf',dest:'New York',east:true,when:m(205),late:0},{num:'281',name:'Empire Service',dest:'Niagara Falls',east:false,when:m(424),late:0}]; lastFetch=new Date(); renderTrains(); return; }
+    if(demo){ const n=Date.now(), m=x=>new Date(n+x*60000); trains=[{num:'48',name:'Lake Shore Limited',dest:'New York & Boston',east:true,when:m(3),late:12,lat:43.105,lon:-77.50},{num:'64',name:'Maple Leaf',dest:'New York',east:true,when:m(205),late:0,lat:43.09,lon:-79.05},{num:'281',name:'Empire Service',dest:'Niagara Falls',east:false,when:m(424),late:0,lat:42.65,lon:-73.75}]; lastFetch=new Date(); renderTrains(); if(current==='trains') drawMap('trains'); return; }
     try{
       let data;
       try{ const r=await fetch(FEED,{cache:'no-store'}); if(!r.ok) throw new Error('feed answered '+r.status); data=await r.json(); }
@@ -356,7 +388,7 @@ body.tv .bar{display:none}
       const list=[]; for(const k in data) for(const tr of (data[k]||[])){ const s=shape(tr); if(s) list.push(s); }
       trains=list; lastFetch=new Date(); $('err').hidden=true;
     }catch(e){ $('err').hidden=false; $('err').textContent='Can\'t reach the Amtrak feed ('+e.message+'). Trying again every minute.'; }
-    renderTrains();
+    renderTrains(); if(current==='trains') drawMap('trains');
   }
   function renderTrains(){
     const now=new Date(), list=trains.slice().sort((a,b)=>a.when-b.when).filter(x=>x.when.getTime()>now.getTime()-60000), next=list[0];
@@ -373,6 +405,7 @@ body.tv .bar{display:none}
     const rows=$('rows'); rows.textContent='';
     for(const x of list.slice(1,3)){ const r=document.createElement('div'); r.className='row'; [fmtShort(x.when), x.num+' '+shortName(x.name)+' → '+shortDest(x.dest)].forEach(v=>{const s=document.createElement('span'); s.textContent=v; r.append(s);}); const s=document.createElement('span'); if(x.late&&x.late>5){s.textContent='+'+x.late+' min'; s.className='late';} else s.textContent='On time'; r.append(s); rows.append(r); }
     rows.hidden=list.length<2;
+    nextTrain=next||null;
   }
 
   // ---------- Freight and canal (short versions of the live board) ----------
@@ -397,7 +430,7 @@ body.tv .bar{display:none}
   // ---------- Planes ----------
   const AIRLINE = {DAL:'Delta',EDV:'Delta Connection',SKW:'SkyWest',RPA:'Republic',SWA:'Southwest',JBU:'JetBlue',AAL:'American',ENY:'American Eagle',PDT:'American Eagle',JIA:'American Eagle',UAL:'United',GJS:'United Express',ASH:'United Express',FDX:'FedEx',UPS:'UPS',ACA:'Air Canada',JZA:'Air Canada Express',NKS:'Spirit',FFT:'Frontier',AAY:'Allegiant',MXY:'Breeze',EJA:'NetJets',LXJ:'Flexjet'};
   const TYPE = {E75L:'Embraer 175',E75S:'Embraer 175',E170:'Embraer 170',E145:'Embraer 145',E190:'Embraer 190',CRJ2:'CRJ-200',CRJ7:'CRJ-700',CRJ9:'CRJ-900',B712:'Boeing 717',B737:'Boeing 737-700',B738:'Boeing 737-800',B739:'Boeing 737-900',B38M:'737 MAX 8',B39M:'737 MAX 9',B752:'Boeing 757',B763:'Boeing 767',A319:'Airbus A319',A320:'Airbus A320',A321:'Airbus A321',A20N:'Airbus A320neo',A21N:'Airbus A321neo',BCS1:'Airbus A220-100',BCS3:'Airbus A220-300',DH8D:'Dash 8-400',C172:'Cessna 172',C182:'Cessna 182',C152:'Cessna 152',C208:'Cessna Caravan',PA28:'Piper Cherokee',P28A:'Piper Cherokee',SR22:'Cirrus SR22',SR20:'Cirrus SR20',BE36:'Beech Bonanza',PC12:'Pilatus PC-12',C25B:'Citation CJ3',C56X:'Citation Excel',CL30:'Challenger 300',GLF4:'Gulfstream IV',H60:'Black Hawk',EC35:'Airbus H135',B407:'Bell 407'};
-  let planes=[], planeAt=null, planeErr=null;
+  let planes=[], planeAt=null, planeErr=null, selected=null, pickedHex=null, pickedAt=0, boats=[];
   const ftOf = p => p.alt_baro==='ground' ? 0 : (typeof p.alt_baro==='number'?p.alt_baro:(p.alt_geom||null));
   function nameOf(p){ const cs=(p.flight||'').trim(), pre=cs.slice(0,3); return {cs:cs||p.r||p.hex, airline:/^[A-Z]{3}\d/.test(cs)?(AIRLINE[pre]||null):null, type:TYPE[p.t]||p.desc||p.t||'Unknown type'}; }
   function statusAtROC(p){
@@ -409,9 +442,9 @@ body.tv .bar{display:none}
   }
   function demoPlanes(){
     return [
-      {hex:'a1',flight:'EDV5123 ',t:'E75L',alt_baro:2600,baro_rate:-750,lat:43.12,lon:-77.60,gs:150},
+      {hex:'a1',flight:'EDV5123 ',t:'E75L',alt_baro:2600,baro_rate:-750,lat:43.12,lon:-77.60,gs:150,track:265},
       {hex:'a2',flight:'SWA1882 ',t:'B737',alt_baro:'ground',lat:43.121,lon:-77.668},
-      {hex:'a3',flight:'N52KT',r:'N52KT',t:'C172',alt_baro:3400,baro_rate:0,lat:43.11,lon:-77.46,gs:95},
+      {hex:'a3',flight:'N52KT',r:'N52KT',t:'C172',alt_baro:3400,baro_rate:0,lat:43.11,lon:-77.46,gs:95,track:40},
       {hex:'a4',flight:'UAL2201 ',t:'A320',alt_baro:5200,baro_rate:1800,lat:43.16,lon:-77.73},
       {hex:'a5',flight:'N8122P',t:'PA28',alt_baro:2100,lat:42.91,lon:-77.33}
     ];
@@ -437,13 +470,100 @@ body.tv .bar{display:none}
       if(near.d<=PLANE_NEAR_MI && ft!==null && ft<PLANE_LOW_FT) triggers.planes='PLANES FIRST · '+n.cs+' '+near.d.toFixed(1)+' MI FROM HOME';
     } else { $('pName').textContent='Quiet skies'; $('pSub2').textContent='No aircraft in range right now'; $('pDist').textContent=''; }
     const roc=planes.map(p=>({p,d:miles(p,ROC)})).filter(x=>x.d<25).sort((a,b)=>a.d-b.d).slice(0,5);
+    // Which plane the map follows: one you tapped (for 2 min), else the one near home, else the first landing or departing at ROC, else the closest to home
+    const byHex=h=>planes.find(p=>p.hex===h);
+    selected = (pickedHex && Date.now()-pickedAt<120000 && byHex(pickedHex))
+      || (triggers.planes && near && near.p)
+      || (roc.find(x=>/LANDING|DEPART/.test(statusAtROC(x.p)))||{}).p
+      || (near && near.p) || null;
     const fl=$('flaps'); fl.textContent='';
-    for(const {p} of roc){ const n=nameOf(p), ft=ftOf(p), st=statusAtROC(p), r=document.createElement('div'); r.className='flap';
+    for(const {p} of roc){ const n=nameOf(p), ft=ftOf(p), st=statusAtROC(p), r=document.createElement('div'); r.className='flap'+(selected&&selected.hex===p.hex?' sel':''); r.title='Show on the map'; r.addEventListener('click',()=>{ pickedHex=p.hex; pickedAt=Date.now(); renderPlanes(); });
       [n.cs, n.type, ft===null?'—':ft===0?'GND':ft.toLocaleString(), st].forEach((v,i)=>{ const s=document.createElement('span'); s.textContent=v; if(i===3&&/LANDING|DEPART/.test(st)) s.className='hot'; r.append(s); }); fl.append(r); }
     if(!roc.length) fl.innerHTML='<div class="note">No aircraft near ROC right now</div>';
     $('pCount').textContent=air.length+' in the air · '+fmt(planeAt);
     const fs=$('fields'); fs.textContent='';
     for(const f of FIELDS){ const c=planes.filter(p=>miles(p,f)<4 && (ftOf(p)===null||ftOf(p)<3000)).length; const s=document.createElement('span'); s.append(f.name+' '); const b=document.createElement('b'); b.textContent=c; s.append(b); fs.append(s); }
+    if(current==='planes') drawMap('planes');
+  }
+
+
+  // ---------- Maps (one under each camera) ----------
+  // Routes: the route a flight number usually flies, from adsbdb.com. Not the filed flight plan, so it's labelled "usual route".
+  const routeCache = {};
+  const DEMO_ROUTES = {EDV5123:[{iata:'ATL',city:'Atlanta',lat:33.6367,lon:-84.4281},{iata:'ROC',city:'Rochester',lat:ROC.lat,lon:ROC.lon}], SWA1882:[{iata:'ROC',city:'Rochester',lat:ROC.lat,lon:ROC.lon},{iata:'BWI',city:'Baltimore',lat:39.1754,lon:-76.6683}], UAL2201:[{iata:'ROC',city:'Rochester',lat:ROC.lat,lon:ROC.lon},{iata:'ORD',city:'Chicago',lat:41.9786,lon:-87.9048}]};
+  async function getRoute(cs){
+    if(!/^[A-Z]{3}\d/.test(cs)) return null;            // private planes (tail numbers) don't have routes on file
+    if(cs in routeCache) return routeCache[cs];
+    if(demo) return routeCache[cs]=DEMO_ROUTES[cs]||null;
+    routeCache[cs]=null;
+    try{
+      const r=await fetch('https://api.adsbdb.com/v0/callsign/'+encodeURIComponent(cs)); if(!r.ok) return null;
+      const fr=((await r.json()).response||{}).flightroute; if(!fr||!fr.origin||!fr.destination) return null;
+      const ap=a=>({iata:a.iata_code||a.icao_code, city:a.municipality||a.name, lat:+a.latitude, lon:+a.longitude});
+      return routeCache[cs]=[ap(fr.origin), ap(fr.destination)];
+    }catch(e){ return null; }
+  }
+  const maps = {};
+  const mapEl = {planes:'pMap', trains:'tMap', autos:'aMap'};
+  const pin = (lat,lon,txt,cls) => L.marker([lat,lon],{interactive:false,icon:L.divIcon({className:'',html:'<span class="pin '+(cls||'')+'"><i></i>'+(txt||'')+'</span>',iconSize:null,iconAnchor:[6,6]})});
+  const glyph = (lat,lon,svg,rot) => L.marker([lat,lon],{interactive:false,zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div style="width:28px;height:28px;transform:rotate('+(rot||0)+'deg)">'+svg+'</div>',iconSize:[28,28],iconAnchor:[14,14]})});
+  const PLANE_SVG = '<svg viewBox="0 0 28 28" width="28" height="28"><path d="M2 14h24M12 14L8 4M12 14l-4 10M22 14l3-4M22 14l3 4" stroke="#13283a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M2 14h24M12 14L8 4M12 14l-4 10M22 14l3-4M22 14l3 4" stroke="#d9583b" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>';
+  const TRAIN_SVG = '<svg viewBox="0 0 28 28" width="28" height="28"><rect x="3" y="8" width="22" height="11" rx="4" fill="#d9583b" stroke="#13283a" stroke-width="2"/><circle cx="9" cy="21" r="2.2" fill="#13283a"/><circle cx="19" cy="21" r="2.2" fill="#13283a"/></svg>';
+  function mapFor(board){
+    if(!window.L) return null;
+    if(maps[board]) return maps[board];
+    const box=$(mapEl[board]); box.textContent='';
+    const host=document.createElement('div'); host.className='leaflet-container'; box.append(host);
+    const lab=document.createElement('div'); lab.className='maplabel'; const sp=document.createElement('span'); lab.append(sp); box.append(lab);
+    const m=L.map(host,{zoomControl:false,scrollWheelZoom:false,attributionControl:true});
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(m);
+    m.setView([HOME.lat,HOME.lon],10);
+    return maps[board]={m, layer:L.layerGroup().addTo(m), label:sp};
+  }
+  function fitMap(mm, pts, maxZoom){ const b=L.latLngBounds(pts.map(p=>[p.lat,p.lon])); if(pts.length<2) mm.m.setView([pts[0].lat,pts[0].lon],maxZoom||11); else mm.m.fitBounds(b,{padding:[28,28],maxZoom:maxZoom||12}); }
+  async function drawMap(board){
+    const box=$(mapEl[board]);
+    if(!window.L){ if(!box.querySelector('.mapnote')) box.innerHTML='<div class="mapnote">The map didn\'t load. Check the internet connection.</div>'; return; }
+    const mm=mapFor(board); if(!mm) return; mm.m.invalidateSize(); mm.layer.clearLayers();
+    pin(HOME.lat,HOME.lon,'HOME','home').addTo(mm.layer);
+    if(board==='planes'){
+      pin(ROC.lat,ROC.lon,'ROC').addTo(mm.layer);
+      for(const p of planes) if(p!==selected && p.alt_baro!=='ground') pin(p.lat,p.lon,'','dim').addTo(mm.layer);
+      if(!selected){ mm.label.textContent='No aircraft to follow right now'; fitMap(mm,[HOME,ROC]); return; }
+      const sel=selected, n=nameOf(sel);
+      glyph(sel.lat,sel.lon,PLANE_SVG,(sel.track||0)-90).addTo(mm.layer);
+      const rt=await getRoute(n.cs);
+      if(selected!==sel) return;                         // a newer refresh took over
+      if(rt){
+        const [a,b]=rt;
+        L.polyline([[a.lat,a.lon],[sel.lat,sel.lon],[b.lat,b.lon]],{color:'#d9583b',weight:2.5,dashArray:'6 6',interactive:false}).addTo(mm.layer);
+        pin(a.lat,a.lon,a.iata).addTo(mm.layer); pin(b.lat,b.lon,b.iata).addTo(mm.layer);
+        mm.label.textContent=n.cs+' · '+a.iata+' '+(a.city||'')+' → '+b.iata+' '+(b.city||'')+' · usual route';
+        fitMap(mm,[a,b,sel,HOME],9);
+      } else {
+        mm.label.textContent=n.cs+' · '+n.type+' · no route on file'+(/^[A-Z]{3}\d/.test(n.cs)?'':' (private flight)');
+        fitMap(mm,[sel,HOME,ROC],11);
+      }
+    }
+    if(board==='trains'){
+      pin(43.0987,-77.4419,'FAIRPORT').addTo(mm.layer);
+      for(const b of boats) if(typeof b.lat==='number') pin(b.lat,b.lon,(b.name||'BOAT').slice(0,12),'dim').addTo(mm.layer);
+      const t=nextTrain;
+      if(t && isFinite(t.lat) && isFinite(t.lon) && t.lat){
+        glyph(t.lat,t.lon,TRAIN_SVG,0).addTo(mm.layer);
+        const d=miles(t,HOME);
+        mm.label.textContent='Amtrak '+t.num+' '+shortName(t.name)+' · now '+(d<10?d.toFixed(1):Math.round(d))+' mi away';
+        fitMap(mm,[t,HOME],12);
+      } else { mm.label.textContent=t?'Amtrak '+t.num+' · position not in the feed yet':'No Amtrak train to follow right now'; mm.m.setView([HOME.lat,HOME.lon],12); }
+    }
+    if(board==='autos'){
+      mm.label.textContent='Crashes and closures show here once the 511NY key is in';
+      mm.m.fitBounds([[43.02,-77.80],[43.28,-77.36]]);
+    }
+  }
+  async function loadBoats(){
+    if(demo){ boats=[]; return; }
+    try{ const r=await fetch('data/boats.json',{cache:'no-store'}); boats=r.ok?((await r.json()).boats||[]):[]; }catch(e){ boats=[]; }
   }
 
   // ---------- Weather now (National Weather Service, saved by the GitHub job) ----------
@@ -511,10 +631,10 @@ body.tv .bar{display:none}
   $('fsBtn').addEventListener('click',async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} });
   (async()=>{ try{ if('wakeLock' in navigator) await navigator.wakeLock.request('screen'); }catch(e){} })();
 
-  show(params.get('tab') && ORDER.includes(params.get('tab')) ? params.get('tab') : 'trains', 'ROTATES EVERY 5 MIN'); rotateAt=Date.now()+ROTATE_MS;
-  loadTrains(); loadFreight(); loadCanal(); loadWeather(); loadTen(); loadPlanes(); tick();
+  show(params.get('tab') && ORDER.includes(params.get('tab')) ? params.get('tab') : 'planes', 'ROTATES EVERY 5 MIN'); rotateAt=Date.now()+ROTATE_MS;
+  loadBoats(); loadTrains(); loadFreight(); loadCanal(); loadWeather(); loadTen(); loadPlanes(); tick(); setTimeout(()=>drawMap(current),300);
   setInterval(tick,1000);
-  setInterval(()=>{ loadTrains(); loadFreight(); loadCanal(); loadWeather(); }, REFRESH_MS);
+  setInterval(()=>{ loadBoats(); loadTrains(); loadFreight(); loadCanal(); loadWeather(); }, REFRESH_MS);
   setInterval(loadPlanes, PLANE_MS);
   setInterval(loadTen, 30*60000);
 }
