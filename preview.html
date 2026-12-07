@@ -106,6 +106,8 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .late{color:var(--red)}
 .line2{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-top:1px dashed #b9a988;padding-top:5px}
+.tk.duo{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:5px;align-items:baseline;padding:9px 16px}
+.tk.duo .line2{border-top:0;padding-top:0}
 .line2 span:last-child{text-align:right}
 .arow{display:grid;grid-template-columns:minmax(0,1fr) auto 150px;gap:10px;font-size:13px}
 .arow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -238,17 +240,17 @@ body.tv .bar{display:none}
         </div>
       </div>
       <div class="tk">
-        <div class="phead"><span class="ey mono">AMTRAK THROUGH FAIRPORT · NEXT 3 HOURS</span><span class="note" id="tFeedNote"></span></div>
+        <div class="phead"><span class="ey mono">AMTRAK THROUGH FAIRPORT · NEXT TRAINS</span><span class="note" id="tFeedNote"></span></div>
         <div class="flaphead mono"><span>PASSES</span><span>TRAIN</span><span>TO</span><span>STATUS</span></div>
         <div class="col mono" id="rows" style="gap:3px"></div>
         <div class="phead" style="margin-top:2px"><span class="ey mono">NEXT 3 HOURS <button type="button" class="info" id="tInfoBtn" aria-expanded="false" title="What these numbers mean">i</button></span><span class="note" id="tTotal"></span></div>
         <div class="note" id="tInfo" hidden>Amtrak trains due past Fairport in the next 3 hours, from the live Amtrak feed. Times past Fairport are estimates from Rochester station times. Miles are how far the train is from Fairport right now.</div>
         <div class="fields" id="tFields"></div>
       </div>
-      <div class="tk">
-        <div class="phead"><span class="ey mono">BEHIND THE HOUSE</span><span class="note">CSX West Shore · freight</span></div>
+      <div class="tk duo">
+        <span class="ey mono">CSX FREIGHT · BEHIND THE HOUSE</span>
         <div class="line2"><span id="fLine">No home receiver yet</span><span class="mono" id="fCount"></span></div>
-        <div class="phead" style="margin-top:4px"><span class="ey mono">ERIE CANAL · PITTSFORD–MACEDON</span></div>
+        <span class="ey mono">ERIE CANAL · PITTSFORD–MACEDON</span>
         <div class="line2"><span id="cSeason">—</span><span id="cNotice"></span></div>
       </div>
     </div>
@@ -887,8 +889,8 @@ body.tv .bar{display:none}
       for(const x of gone){ const to=((S&&S[x.destCode]&&S[x.destCode].name)||shortDest(x.dest)||x.destCode||'').toUpperCase();
         addMarker(mm,x.lat,x.lon,'<div class="past"><div class="pastic">'+TRAIN_SVG+'</div><span>'+x.num+' → '+to.replace(/[<&]/g,'')+'</span></div>',4); }
       const from=(S&&S[t.origCode]&&S[t.origCode].name)||t.origName||t.origCode||'', to=(S&&S[t.destCode]&&S[t.destCode].name)||shortDest(t.dest)||t.destCode||'';
-      mm.label.textContent='Amtrak '+t.num+' '+shortName(t.name)+(from&&to?' · '+from+' → '+to:'')+(has?' · '+(miles(t,HOME)<10?miles(t,HOME).toFixed(1):Math.round(miles(t,HOME)))+' mi from home':' · position not in the feed yet');
-      if(gone.length) mm.label.textContent+=' · '+gone.length+' past Fairport, still running';
+      mm.label.textContent='Amtrak '+t.num+(from&&to?' · '+from+' → '+to:'')+(has?' · '+(miles(t,HOME)<10?miles(t,HOME).toFixed(1):Math.round(miles(t,HOME)))+' mi away':' · not in the feed yet');
+      if(gone.length) mm.label.textContent+=' · '+gone.length+' more running';
       fitMap(mm,(pts.length>=2?pts.concat(has?[t]:[]):(has?[t,HOME]:[HOME])).concat(gone),pts.length>=2||gone.length?9:12);
     }
     if(board==='autos'){
