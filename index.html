@@ -714,15 +714,16 @@ body.tv .bar{display:none}
     else if(!featured.f){ const n=nameOf(featured.live); $('pEy').textContent='SMALL AIRPORT TRAFFIC'; $('pName').textContent=n.type; $('pSub2').textContent=n.cs+' · '+Math.round(ftOf(featured.live)).toLocaleString()+' ft'; $('pDist').textContent=miles(featured.live,HOME).toFixed(1)+' MI'; }
     else {
       const f=featured.f, lv=featured.live, arr=f.kind==='arrival', t=fTime(f), mins=Math.round((t-now)/60000);
-      const was=t.getTime()<now; $('pEy').textContent=arr?(was?'LANDED AT ROC':'LANDING AT ROC'):(was?'LEFT ROC':'LEAVING ROC');
+      // A flight still in the air hasn't landed, even if its scheduled time has passed
+      const up=lv && lv.alt_baro!=='ground', was=t.getTime()<now && !(arr&&up); $('pEy').textContent=arr?(was?'LANDED AT ROC':'LANDING AT ROC'):(was?'LEFT ROC':'LEAVING ROC');
       $('pName').textContent=f.airline+' '+f.number+(arr?' · from ':' · to ')+f.city;
       const bits=[];
       if(lv){ const n=nameOf(lv), ft=ftOf(lv); bits.push(n.type); if(ft) bits.push(ft.toLocaleString()+' ft'); bits.push(Math.round(miles(lv,ROC))+' mi from ROC'); }
       else bits.push(arr?'not in the air near Rochester yet':'at the gate');
-      const past=t.getTime()<now;
-      bits.push((arr?(past?'landed ':'lands '):(past?'left ':'leaves '))+fmt(t)+(f.gate&&!past?' · gate '+f.gate:''));
+      const past=was, late=arr&&up&&t.getTime()<now;
+      bits.push((arr?(past?'landed ':late?'was due ':'lands '):(past?'left ':'leaves '))+fmt(t)+(f.gate&&!past?' · gate '+f.gate:''));
       $('pSub2').textContent=bits.join(' · ');
-      $('pDist').textContent=isCx(f)?'CANCELLED':past?(arr?'LANDED':'LEFT'):mins<1?'NOW':mins<120?mins+' MIN':(mins/60).toFixed(1)+'h';
+      $('pDist').textContent=isCx(f)?'CANCELLED':late?'NOW':past?(arr?'LANDED':'LEFT'):mins<1?'NOW':mins<120?mins+' MIN':(mins/60).toFixed(1)+'h';
     }
     $('pClosestNote').textContent = featured && featured.live ? 'live position' : '';
     const fl=$('flaps'); fl.textContent='';
