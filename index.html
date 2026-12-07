@@ -311,7 +311,7 @@ body.tv .bar{display:none}
   const FEED = 'https://api-v3.amtraker.com/v3/trains';
   // The plane feeds don't let other websites read them directly, so the board asks a small relay (a free
   // Cloudflare Worker, code in relay/plane-relay.js) that fetches them and passes the data on. Paste its address here.
-  const PLANE_RELAY = '';
+  const PLANE_RELAY = 'https://plane-relay.acourtem78.workers.dev/';
   const PLANE_FEEDS = (PLANE_RELAY ? [PLANE_RELAY+'?lat=43.12&lon=-77.55&dist=45'] : []).concat(['https://api.airplanes.live/v2/point/43.12/-77.55/45','https://api.adsb.lol/v2/lat/43.12/lon/-77.55/dist/45']);
   const EAST_MIN = 12, WEST_MIN = 10, REFRESH_MS = 60000, PLANE_MS = 15000;
   const SEASON = {open:new Date('2026-05-15T08:00:00-04:00'), close:new Date('2026-10-14T18:00:00-04:00'), year:2026};
