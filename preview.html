@@ -111,6 +111,9 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .arow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arow span:last-child{text-align:right;font-family:'IBM Plex Mono',monospace}
 .pin.hot i{background:var(--red)}
+.past{display:flex;flex-direction:column;align-items:center;opacity:.8}
+.pastic{width:22px;height:22px}.pastic svg{width:100%;height:100%}
+.past span{font:600 9.5px 'IBM Plex Mono',monospace;color:#183229;white-space:nowrap;text-shadow:0 0 3px #ece3cc,0 0 3px #ece3cc}
 .pin.closed{color:#b3121f}
 .pin.closed i{width:11px;height:11px;background:#c8102e;border-radius:2px}
 .arow .shut{color:#b3121f;font-weight:600}
@@ -865,9 +868,14 @@ body.tv .bar{display:none}
       const has=isFinite(t.lat)&&isFinite(t.lon)&&t.lat;
       if(pts.length>=2){ setRoute(mm,pts); const a=S[t.origCode]||pts[0], b=S[t.destCode]||pts[pts.length-1]; pin(mm,a.lat,a.lon,(a.name||t.origCode||'').toUpperCase()); pin(mm,b.lat,b.lon,(b.name||t.destCode||'').toUpperCase()); }
       if(has) glyph(mm,t.lat,t.lon,TRAIN_SVG,0);
+      // Trains that already went through Fairport and are still on their way: smaller, faded, with number and destination
+      const gone=(trains||[]).filter(x=>x!==t && x.when<new Date() && isFinite(x.lat) && x.lat && isFinite(x.lon));
+      for(const x of gone){ const to=((S&&S[x.destCode]&&S[x.destCode].name)||shortDest(x.dest)||x.destCode||'').toUpperCase();
+        addMarker(mm,x.lat,x.lon,'<div class="past"><div class="pastic">'+TRAIN_SVG+'</div><span>'+x.num+' → '+to.replace(/[<&]/g,'')+'</span></div>',4); }
       const from=(S&&S[t.origCode]&&S[t.origCode].name)||t.origName||t.origCode||'', to=(S&&S[t.destCode]&&S[t.destCode].name)||shortDest(t.dest)||t.destCode||'';
       mm.label.textContent='Amtrak '+t.num+' '+shortName(t.name)+(from&&to?' · '+from+' → '+to:'')+(has?' · '+(miles(t,HOME)<10?miles(t,HOME).toFixed(1):Math.round(miles(t,HOME)))+' mi from home':' · position not in the feed yet');
-      fitMap(mm,pts.length>=2?pts.concat(has?[t]:[]):(has?[t,HOME]:[HOME]),pts.length>=2?9:12);
+      if(gone.length) mm.label.textContent+=' · '+gone.length+' past Fairport, still running';
+      fitMap(mm,(pts.length>=2?pts.concat(has?[t]:[]):(has?[t,HOME]:[HOME])).concat(gone),pts.length>=2||gone.length?9:12);
     }
     if(board==='autos'){
       const ny2=(traffic&&!traffic.note&&traffic.events)||[], ev=ny2.concat((ttEvents||[]).filter(t=>!ny2.some(n=>evWord(n)===t.word && miles(n,t)<0.25))), cams=CAMS.autos.filter(c=>isFinite(c.lat));
@@ -876,7 +884,7 @@ body.tv .bar{display:none}
       if(cs) cs.setData({type:'FeatureCollection',features:shut.map(e=>({type:'Feature',geometry:{type:'LineString',coordinates:e.line}}))});
       for(const e of ev) pin(mm,e.lat,e.lon,evWord(e).toUpperCase()+(e.road&&e.road!=='Road'?' · '+e.road.toUpperCase():''),evWord(e)==='Closure'?'closed':'hot');
       if((!traffic||traffic.note) && !(ttEvents&&ttEvents.length)){ mm.label.textContent='Crashes and closures show here once the 511NY or TomTom key is in'; mm.m.fitBounds([[-77.80,43.02],[-77.36,43.28]],{duration:0}); }
-      else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const top=autoTop||ev.slice().sort((a,b)=>a.miles-b.miles)[0]; fitMap(mm,top?[HOME,top]:[HOME],15); }
+      else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const top=autoTop||ev.slice().sort((a,b)=>a.miles-b.miles)[0]; fitMap(mm,top?[HOME,top]:[HOME],14); }
     }
   }
   async function loadBoats(){
