@@ -404,7 +404,7 @@ body.tv .bar{display:none}
             hlsNow.on(Hls.Events.FRAG_LOADED,()=>{ tries=0; });
             hlsNow.loadSource(c.src); hlsNow.attachMedia(v); v.play().catch(()=>{}); };
           start();
-          const slow=setTimeout(()=>{ if(document.body.contains(v) && !(v.currentTime>0) && !el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty" data-wait>NYSDOT\'s camera isn\'t sending video right now. Still trying.</div>'); },30000);
+          const slow=setTimeout(()=>{ if(document.body.contains(v) && !(v.currentTime>0) && !el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty" data-wait>NYSDOT\'s camera isn\'t sending video right now. Still trying.</div>'); },10000);
           v.addEventListener('playing',()=>{ clearTimeout(slow); const w=el.querySelector('[data-wait]'); if(w) w.remove(); });
           let last=-1, still=0;
           const dog=setInterval(()=>{ if(!document.body.contains(v)){ clearInterval(dog); return; }
@@ -737,6 +737,7 @@ body.tv .bar{display:none}
   function paintMap(m, board){
     // Clean paper map: flat land and water, major highways, big town names. Rail lines on Trains only.
     const P=MAP_PAL[board], hide=id=>{ try{ m.setLayoutProperty(id,'visibility','none'); }catch(e){} }, set=(id,k,v)=>{ try{ m.setPaintProperty(id,k,v); }catch(e){} }, lay=(id,k,v)=>{ try{ m.setLayoutProperty(id,k,v); }catch(e){} };
+    if(board==='autos'){ paintStreets(m,P,hide,set,lay); return; }
     for(const l of m.getStyle().layers){
       const id=l.id, src=l['source-layer']||'', t=l.type, low=(id+' '+src).toLowerCase();
       if(t==='background'){ set(id,'background-color',P.land); continue; }
@@ -762,6 +763,34 @@ body.tv .bar{display:none}
       }
     }
   }
+  function paintStreets(m,P,hide,set,lay){
+    const W=(a,b,c)=>['interpolate',['linear'],['zoom'],10,a,13,b,16,c];
+    for(const l of m.getStyle().layers){
+      const id=l.id, src=l['source-layer']||'', t=l.type;
+      if(t==='background'){ set(id,'background-color',P.land); continue; }
+      if(t==='fill'){
+        if(src==='water'){ set(id,'fill-color',P.water); set(id,'fill-opacity',1); set(id,'fill-outline-color',P.water); }
+        else if(id==='park'||id==='landcover_wood'){ set(id,'fill-color',P.green); set(id,'fill-opacity',0.8); }
+        else hide(id);
+        continue; }
+      if(t==='raster'||t==='hillshade'||t==='fill-extrusion'){ hide(id); continue; }
+      if(t==='line'){
+        if(/motorway/.test(id) && /inner|subtle/.test(id)){ set(id,'line-color','#6f5c49'); set(id,'line-width',W(1.6,3.4,7)); set(id,'line-opacity',1); }
+        else if(/major_inner|major_subtle/.test(id)){ set(id,'line-color','#9c8770'); set(id,'line-width',W(0.8,2,4.5)); set(id,'line-opacity',1); }
+        else if(id==='highway_minor'){ set(id,'line-color','#c2b29b'); set(id,'line-width',W(0.3,1,3)); set(id,'line-opacity',1); }
+        else if(id==='waterway'){ set(id,'line-color',P.water); }
+        else if(/aeroway-runway$/.test(id)){ set(id,'line-color','#b9ab95'); }
+        else hide(id);
+        continue; }
+      if(t==='symbol'){
+        if(/highway-name-(minor|major)/.test(id)){ set(id,'text-color',P.text); set(id,'text-halo-color',P.land); set(id,'text-halo-width',1.6); set(id,'text-halo-blur',0); lay(id,'text-font',['Noto Sans Regular']); }
+        else if(/shield/.test(id)){ /* keep the style's own route shields */ }
+        else if(src==='place' && !/country|state/.test(id)){ set(id,'text-color',P.text); set(id,'text-halo-color',P.land); set(id,'text-halo-width',2); set(id,'text-halo-blur',0); lay(id,'text-font',['Noto Sans Bold']); lay(id,'text-transform','uppercase'); lay(id,'text-letter-spacing',0.06); }
+        else if(src==='water_name'){ set(id,'text-color','#4f6f73'); set(id,'text-halo-color',P.water); }
+        else hide(id);
+      }
+    }
+  }
   // The TV layout is drawn at 1280x720 and stretched to the screen, so the map draws at the stretched size to stay sharp
   let tvScale = 1;
   const mapPixelRatio = () => Math.max(1, (window.devicePixelRatio||1) * (document.body.classList.contains('tv') ? tvScale : 1));
@@ -777,7 +806,7 @@ body.tv .bar{display:none}
     const mm={m, label:sp, markers:[], ready:new Promise(res=>m.on('load',()=>{
       const at=box.querySelector('.maplibregl-ctrl-attrib'); if(at){ at.classList.remove('maplibregl-compact-show'); at.removeAttribute('open'); }
       paintMap(m,board);
-      if(board==='autos' && PLANE_RELAY && !demo){ m.addSource('flow',{type:'raster',tiles:[PLANE_RELAY+'tomtom/flow/{z}/{x}/{y}.png'],tileSize:256,minzoom:6,maxzoom:16}); m.addLayer({id:'flow',type:'raster',source:'flow',paint:{'raster-opacity':0.85}}); }
+      if(board==='autos' && PLANE_RELAY && !demo){ m.addSource('flow',{type:'raster',tiles:[PLANE_RELAY+'tomtom/flow/{z}/{x}/{y}.png'],tileSize:256,minzoom:6,maxzoom:16}); m.addLayer({id:'flow',type:'raster',source:'flow',paint:{'raster-opacity':0.9}}, 'waterway_line_label'); }
       m.addSource('closed',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
       m.addLayer({id:'closed-edge',type:'line',source:'closed',layout:{'line-cap':'round'},paint:{'line-color':'#f3ead8','line-width':7}});
       m.addLayer({id:'closed',type:'line',source:'closed',layout:{'line-cap':'round'},paint:{'line-color':'#c8102e','line-width':4}});
@@ -845,9 +874,9 @@ body.tv .bar{display:none}
       for(const c of cams) pin(mm,c.lat,c.lon,'CAM','dim');
       const shut=ev.filter(e=>evWord(e)==='Closure'&&e.line&&e.line.length>1), cs=mm.m.getSource('closed');
       if(cs) cs.setData({type:'FeatureCollection',features:shut.map(e=>({type:'Feature',geometry:{type:'LineString',coordinates:e.line}}))});
-      for(const e of ev) pin(mm,e.lat,e.lon,evWord(e).toUpperCase(),evWord(e)==='Closure'?'closed':'hot');
+      for(const e of ev) pin(mm,e.lat,e.lon,evWord(e).toUpperCase()+(e.road&&e.road!=='Road'?' · '+e.road.toUpperCase():''),evWord(e)==='Closure'?'closed':'hot');
       if((!traffic||traffic.note) && !(ttEvents&&ttEvents.length)){ mm.label.textContent='Crashes and closures show here once the 511NY or TomTom key is in'; mm.m.fitBounds([[-77.80,43.02],[-77.36,43.28]],{duration:0}); }
-      else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const near=ev.filter(e=>e.miles<=6); fitMap(mm,[HOME,...(near.length?near:ev.slice(0,3))],13); }
+      else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const top=autoTop||ev.slice().sort((a,b)=>a.miles-b.miles)[0]; fitMap(mm,top?[HOME,top]:[HOME],15); }
     }
   }
   async function loadBoats(){
@@ -892,7 +921,7 @@ body.tv .bar{display:none}
     renderTraffic(); if(current==='autos') drawMap('autos');
   }
   // TomTom (through the relay, which holds the key): crashes, jams and closures around Rochester
-  let ttEvents=null;
+  let ttEvents=null, autoTop=null;
   const TT_WORD = {1:'Crash',2:'Fog',3:'Hazard',4:'Rain',5:'Ice',6:'Jam',7:'Lane closed',8:'Closure',9:'Roadwork',10:'Wind',11:'Flooding',14:'Disabled vehicle'};
   async function loadTomTom(){
     if(demo || !PLANE_RELAY) return;
@@ -924,7 +953,7 @@ body.tv .bar{display:none}
     const ev=merged.slice().sort((a,b)=>a.miles-b.miles);
     // Crashes and closures first, then the rest
     const urgent=ev.filter(e=>/Crash|Closure|Disabled/.test(evWord(e))), rest=ev.filter(e=>!urgent.includes(e)), list=urgent.concat(rest);
-    const top=list[0];
+    const top=list[0]; autoTop=top||null;
     if(!top){ $('aName').textContent='Roads are clear'; $('aSub2').textContent='No crashes, closures or roadwork within 10 miles of home'; $('aDist').textContent=''; $('aMore').hidden=true; }
     else {
       $('aName').textContent=evWord(top)+' · '+roadOf(top);
