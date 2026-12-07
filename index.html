@@ -63,6 +63,12 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .cam{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;border:2px solid var(--paper);background:var(--deep)}
 .cam iframe,.cam img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
 .cam iframe,.cam video{pointer-events:none}
+.cam{cursor:zoom-in}
+.cam.big{position:fixed;z-index:2001;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,166vh);height:auto;cursor:zoom-out;box-shadow:0 24px 70px rgba(0,0,0,.65)}
+body.tv .view .cam.big{width:1060px;height:596px;aspect-ratio:auto}
+.camshade{position:fixed;inset:-50vh -50vw;z-index:2000;background:rgba(8,12,16,.72);cursor:zoom-out}
+.cam.big::after{content:"TAP TO CLOSE";position:absolute;right:10px;bottom:8px;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#f3ead8;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:4px;pointer-events:none}
+.camph{visibility:hidden}
 .camtag{position:absolute;left:8px;top:8px;display:flex;gap:6px;pointer-events:none}
 .live{font-size:11px;font-weight:600;background:var(--red);color:#fff;padding:1px 6px;border-radius:3px}
 .still{font-size:11px;font-weight:600;background:rgba(14,31,45,.85);color:var(--ink);padding:1px 6px;border-radius:3px}
@@ -343,6 +349,8 @@ body.tv .bar{display:none}
     {name:'Batavia',     lat:43.0317, lon:-78.1697},
     {name:'Williamson',  lat:43.2347, lon:-77.1194}
   ];
+  // The airport a plane is closest to (ROC or one of the small fields), for framing the map
+  const nearField = p => [{label:'ROC',lat:ROC.lat,lon:ROC.lon}].concat(FIELDS.map(f=>({label:f.name.toUpperCase(),lat:f.lat,lon:f.lon}))).sort((a,b)=>miles(a,p)-miles(b,p))[0];
   const AT_FIELD_MI = 5, AT_FIELD_FT = 4000;   // "at an airport": within 5 miles and under 4,000 ft
   const ROTATE_MS = 5*60000, HOLD_MS = 5*60000, MIN_STAY_MS = 60000;
   const PLANE_NEAR_MI = 3, PLANE_LOW_FT = 5000, TRAIN_SOON_MIN = 5;
@@ -380,9 +388,8 @@ body.tv .bar{display:none}
       {tab:'ROC AIRFIELD',  kind:'still', name:'ROC Airport airfield webcam', src:'https://www.monroecounty.gov/airport-webcam'}
     ],
     autos:[
-      BRIDGE,
-      {tab:'AYRAULT AT TURK HILL', kind:'wait', name:'Ayrault Rd at Turk Hill Rd, Fairport'},
-      {tab:'I-390 AIRPORT TUNNEL', kind:'wait', name:'I-390 at ROC Airport Tunnel'}
+      BRIDGE
+      // Ayrault at Turk Hill and the I-390 Airport Tunnel come back on their own once the 511NY key sends their cameras
     ]
   };
   const camPick = {trains:0, planes:0, autos:0};
@@ -443,6 +450,18 @@ body.tv .bar{display:none}
     }
     $(sub[board]).querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-pressed', j===i?'true':'false'));
   }
+  // Tap a camera to see it big; tap again (or anywhere, or Esc) to put it back. It also goes back on its own after 2 minutes or when the tab changes.
+  let bigCam=null, bigTimer=null;
+  function closeCam(){ if(!bigCam) return; const {el,ph,shade}=bigCam; el.classList.remove('big'); ph.remove(); shade.remove(); bigCam=null; clearTimeout(bigTimer); }
+  function openCam(el){
+    closeCam();
+    const ph=document.createElement('div'); ph.className='cam camph'; el.after(ph);
+    const shade=document.createElement('div'); shade.className='camshade'; shade.addEventListener('click',closeCam);
+    $('stage').append(shade); el.classList.add('big'); bigCam={el,ph,shade};
+    bigTimer=setTimeout(closeCam,120000);
+  }
+  for(const b of ['tCam','pCam','aCam']) $(b).addEventListener('click',e=>{ const el=$(b); if(el.classList.contains('big')) closeCam(); else openCam(el); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape' && bigCam){ closeCam(); e.preventDefault(); } });
   for(const board in CAMS){
     CAMS[board].forEach((c,i)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=c.tab; b.title=c.name; b.addEventListener('click',()=>showCam(board,i)); $(sub[board]).append(b); });
   }
@@ -476,6 +495,7 @@ body.tv .bar{display:none}
   },150);   // fonts and pictures can finish loading after a render and push things down
   function show(tab, reason){
     if(current!==tab){
+      closeCam();
       for(const x of ORDER) $('v-'+x).hidden = x!==tab;
       $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.tab===tab?'true':'false'));
       document.body.classList.remove('t-planes','t-trains','t-autos'); document.body.classList.add('t-'+tab);
@@ -784,6 +804,7 @@ body.tv .bar{display:none}
     for(const l of m.getStyle().layers){
       const id=l.id, src=l['source-layer']||'', t=l.type, low=(id+' '+src).toLowerCase();
       if(t==='background'){ set(id,'background-color',P.land); continue; }
+      if(board==='planes' && src==='aeroway'){ if(t==='fill'){ set(id,'fill-color','#e2d6bd'); set(id,'fill-opacity',1); } else if(/runway$|taxiway/.test(id)){ set(id,'line-color',/runway/.test(id)?'#5d6b74':'#9aa3a8'); } else hide(id); continue; }
       if(t==='fill'){ if(src==='water'){ set(id,'fill-color',P.water); set(id,'fill-opacity',1); set(id,'fill-outline-color',P.water); } else hide(id); continue; }
       if(t==='raster'||t==='hillshade'||t==='fill-extrusion'){ hide(id); continue; }
       if(t==='line'){
@@ -875,9 +896,9 @@ body.tv .bar{display:none}
     const mm=mapFor(board); if(!mm) return;
     await mm.ready; mm.m.resize();
     mm.markers.forEach(k=>k.remove()); mm.markers=[]; setRoute(mm,[]); const cs=mm.m.getSource('closed'); if(cs) cs.setData({type:'FeatureCollection',features:[]});
-    if(board==='autos') pin(mm,HOME.lat,HOME.lon,'HOME','home');
+    if(board==='autos') pin(mm,HOME.lat,HOME.lon,'PERINTON','home');
     if(board==='planes'){
-      if(!selected){ pin(mm,ROC.lat,ROC.lon,'ROC'); const f=featured&&featured.f; mm.label.textContent=f?(f.airline+' '+f.number+(f.kind==='arrival'?' from '+f.city+' · not near Rochester yet':' to '+f.city+' · at the gate')):'No ROC flights to follow right now'; fitMap(mm,[ROC],10); return; }
+      if(!selected){ pin(mm,ROC.lat,ROC.lon,'ROC'); const f=featured&&featured.f; mm.label.textContent=f?(f.airline+' '+f.number+(f.kind==='arrival'?' from '+f.city+' · not near Rochester yet':' to '+f.city+' · at the gate')):'No ROC flights to follow right now'; fitMap(mm,[ROC],13); return; }
       const sel=selected, n=nameOf(sel);
       glyph(mm,sel.lat,sel.lon,PLANE_SVG,sel.track||0);
       // ROC flights: draw to the city on ROC's own board (the call sign's "usual route" can disagree)
@@ -885,7 +906,7 @@ body.tv .bar{display:none}
       if(bf && bap){
         const arr=bf.kind==='arrival'; setRoute(mm, arr?[bap,sel]:[sel,bap]); pin(mm,bap.lat,bap.lon,bap.iata);
         mm.label.textContent=bf.code+' '+bf.number+' · '+(arr?'from ':'to ')+bf.city+' ('+bap.iata+')';
-        fitMap(mm,[bap,sel],9); return;
+        pin(mm,ROC.lat,ROC.lon,'ROC'); fitMap(mm,[ROC,sel],13,{top:40,bottom:56,left:50,right:70}); return;
       }
       const rt=await getRoute(n.cs);
       if(selected!==sel) return;                         // a newer refresh took over
@@ -893,16 +914,16 @@ body.tv .bar{display:none}
         const e=oneEnd(rt); setRoute(mm, e.dir==='FROM' ? [e.ap,sel] : [sel,e.ap]);
         pin(mm,e.ap.lat,e.ap.lon,e.ap.iata);
         mm.label.textContent=n.cs+' · '+(e.dir==='FROM'?'from ':'to ')+(e.ap.city||e.ap.iata)+' ('+e.ap.iata+') · usual route';
-        fitMap(mm,[e.ap,sel],9);
+        const near=nearField(sel); pin(mm,near.lat,near.lon,near.label); fitMap(mm,[near,sel],13,{top:40,bottom:56,left:50,right:70});
       } else {
         mm.label.textContent=n.cs+' · '+n.type+' · no route on file'+(/^[A-Z]{3}\d/.test(n.cs)?'':' (private flight)');
-        pin(mm,ROC.lat,ROC.lon,'ROC'); fitMap(mm,[sel,ROC],11);
+        const near=nearField(sel); pin(mm,near.lat,near.lon,near.label); fitMap(mm,[sel,near],13,{top:40,bottom:56,left:50,right:70});
       }
     }
     if(board==='trains'){
       // Just the train being followed and its route, from where it started to where it's going
       const t=nextTrain;
-      if(!t){ mm.label.textContent='No Amtrak train to follow right now'; pin(mm,HOME.lat,HOME.lon,'HOME','home'); fitMap(mm,[HOME],10); return; }
+      if(!t){ mm.label.textContent='No Amtrak train to follow right now'; pin(mm,HOME.lat,HOME.lon,'PERINTON','home'); fitMap(mm,[HOME],10); return; }
       const S=await loadStations(); if(nextTrain!==t) return;
       const pts=(S&&t.stops||[]).map(c=>S[c]).filter(Boolean);
       const has=isFinite(t.lat)&&isFinite(t.lon)&&t.lat;
@@ -1101,7 +1122,7 @@ body.tv .bar{display:none}
   setTV(params.get('view')==='tv' || (params.get('view')!=='phone' && autoTV()));
   addEventListener('resize',()=>{ if(!params.get('view')) setTV(autoTV()); else fit(); });
   $('tvBtn').addEventListener('click',()=>setTV(true));
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.body.classList.contains('tv')&&!params.get('view')) setTV(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.defaultPrevented&&document.body.classList.contains('tv')&&!params.get('view')) setTV(false); });
   $('fsBtn').addEventListener('click',async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} });
   // Full screen by default on computers and TVs (not phones or tablets). Browsers only allow it after a click
   // or key press, so the first one anywhere on the page switches it on. On the Pi, Chrome's kiosk mode does it at start.
