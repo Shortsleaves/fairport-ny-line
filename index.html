@@ -111,6 +111,10 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .arow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arow span:last-child{text-align:right;font-family:'IBM Plex Mono',monospace}
 .pin.hot i{background:var(--red)}
+.pin.closed{color:#b3121f}
+.pin.closed i{width:11px;height:11px;background:#c8102e;border-radius:2px}
+.arow .shut{color:#b3121f;font-weight:600}
+.adet{font-size:11.5px;opacity:.75;margin:-3px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .flap{display:grid;grid-template-columns:58px 84px minmax(0,1fr) 190px;gap:3px;font-size:12px;font-weight:600}
 .flap span{background:var(--deep);color:var(--ink);border-radius:3px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #000}
 .flap span.hot{color:var(--redtxt)}
@@ -288,7 +292,7 @@ body.tv .bar{display:none}
         <div class="phead"><span class="ey mono">ALSO NEARBY</span><span class="note" id="aCount"></span></div>
         <div class="rows" id="aRows"></div>
         <div class="phead" style="margin-top:2px"><span class="ey mono">WITHIN 10 MILES <button type="button" class="info" id="aInfoBtn" aria-expanded="false" title="What these numbers mean">i</button></span><span class="note" id="aTotal"></span></div>
-        <div class="note" id="aInfo" hidden>Road notices from 511NY and TomTom within 10 miles of the center of Perinton; one that both report counts once. Colored roads on the map show TomTom traffic speed: green moving, orange slow, red stopped. Each notice counts once. Miles are from the center of Perinton; time is how long ago it was posted.</div>
+        <div class="note" id="aInfo" hidden>Road notices from 511NY and TomTom within 10 miles of the center of Perinton; one that both report counts once. Colored roads on the map show TomTom traffic speed: green moving, orange slow, red stopped. Square red pins and solid red lines are closed roads. "Adds X min" is TomTom's estimate of the extra drive time. Each notice counts once. Miles are from the center of Perinton; time is how long ago it was posted.</div>
         <div class="fields" id="aFields"></div>
       </div>
     </div>
@@ -305,7 +309,7 @@ body.tv .bar{display:none}
     <button type="button" id="fsBtn">Full screen</button>
   </div>
 
-  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), routes from <a href="https://www.adsbdb.com">adsbdb</a>. Maps: <a href="https://openfreemap.org">OpenFreeMap</a>, OpenStreetMap. Roads: 511NY, traffic &copy; <a href="https://www.tomtom.com">TomTom</a>. Cameras: NYSDOT, <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, Fairport village cameras, <a href="https://www.rocairport.com/webcam">ROC Airport</a>.</div>
+  <div class="foot">Data: <a href="https://amtraker.com">Amtraker</a>, <a href="https://airplanes.live">airplanes.live</a> aircraft, NYS Canal Corporation, National Weather Service, forecast by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0), routes from <a href="https://www.adsbdb.com">adsbdb</a>. Maps: <a href="https://openfreemap.org">OpenFreeMap</a>, OpenStreetMap. Roads: 511NY, traffic &copy; <a href="https://www.tomtom.com">TomTom</a>. Cameras: NYSDOT, <a href="https://www.youtube.com/live/XWxyuL9dctA">Virtual Railfan</a>, <a href="https://www.rocairport.com/webcam">ROC Airport</a>.</div>
 </div>
 
 <script>
@@ -351,10 +355,11 @@ body.tv .bar{display:none}
   const BRIDGE = {tab:'DOUGLASS-ANTHONY BR', kind:'hls', name:'Frederick Douglass-Susan B. Anthony Bridge, NYSDOT camera', src:'https://s53.nysdot.skyvdn.com/rtplive/R4_021/playlist.m3u8'};
   const CAMS = {
     trains:[
-      {tab:'FAIRPORT WEST',    kind:'live', name:'Fairport train camera, West view, Virtual Railfan', src:'https://www.youtube.com/embed/XWxyuL9dctA?autoplay=1&mute=1&playsinline=1&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1', yt:true},
-      {tab:'CANAL E. OF MAIN', kind:'live', name:'Canal East of Main St.', src:DACAST+'fbf185696c4ba6f19088612ccb3c739a'},
-      {tab:'WETLANDS EAST',    kind:'live', name:'Fairport Wetlands East', src:DACAST+'eff00ae1-7c37-db39-c4ff-333bd09a485b'},
-      {tab:'LIFT BRIDGE WEST', kind:'live', name:'Liftbridge Lane West / Festival Site', src:DACAST+'d6a02d692c823e05d21f1ef4f171a6f1'}
+      {tab:'FAIRPORT WEST',    kind:'live', name:'Fairport train camera, West view, Virtual Railfan', src:'https://www.youtube.com/embed/XWxyuL9dctA?autoplay=1&mute=1&playsinline=1&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1', yt:true}, 
+      // Hidden for now (Andrew, Dec 7): the three Fairport village cameras. Move them back into this list to show them again.
+      // {tab:'CANAL E. OF MAIN', kind:'live', name:'Canal East of Main St.', src:DACAST+'fbf185696c4ba6f19088612ccb3c739a'},
+      // {tab:'WETLANDS EAST',    kind:'live', name:'Fairport Wetlands East', src:DACAST+'eff00ae1-7c37-db39-c4ff-333bd09a485b'},
+      // {tab:'LIFT BRIDGE WEST', kind:'live', name:'Liftbridge Lane West / Festival Site', src:DACAST+'d6a02d692c823e05d21f1ef4f171a6f1'}
     ],
     planes:[
       {tab:'ROC AIRFIELD',  kind:'still', name:'ROC Airport airfield webcam', src:'https://www.monroecounty.gov/airport-webcam'}
@@ -374,12 +379,6 @@ body.tv .bar{display:none}
     if(hlsNow){ try{ hlsNow.destroy(); }catch(e){} hlsNow=null; }
     if(c.kind==='live'){
       const f=document.createElement('iframe'); f.title='Live '+c.name; f.allow='autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen=true; f.referrerPolicy='strict-origin-when-cross-origin';
-      if(c.yt){
-        // YouTube shows its title bar and "More videos" for the first seconds; keep the camera covered until they fade
-        f.style.opacity='0'; f.style.transition='opacity .8s';
-        const cover=document.createElement('div'); cover.className='camempty mono'; cover.textContent='TUNING IN…'; el.append(cover);
-        setTimeout(()=>{ f.style.opacity='1'; cover.remove(); }, 8000);
-      }
       if(!demo) f.src=c.src; el.prepend(f);
       el.insertAdjacentHTML('beforeend','<div class="camtag"><span class="live mono">LIVE</span></div>');
     } else if(c.kind==='hls'){
@@ -405,6 +404,8 @@ body.tv .bar{display:none}
             hlsNow.on(Hls.Events.FRAG_LOADED,()=>{ tries=0; });
             hlsNow.loadSource(c.src); hlsNow.attachMedia(v); v.play().catch(()=>{}); };
           start();
+          const slow=setTimeout(()=>{ if(document.body.contains(v) && !(v.currentTime>0) && !el.querySelector('.camempty')) el.insertAdjacentHTML('beforeend','<div class="camempty" data-wait>NYSDOT\'s camera isn\'t sending video right now. Still trying.</div>'); },30000);
+          v.addEventListener('playing',()=>{ clearTimeout(slow); const w=el.querySelector('[data-wait]'); if(w) w.remove(); });
           let last=-1, still=0;
           const dog=setInterval(()=>{ if(!document.body.contains(v)){ clearInterval(dog); return; }
             if(v.currentTime===last){ if(++still>=4){ still=0; start(); } } else { still=0; last=v.currentTime; } },5000);
@@ -434,12 +435,25 @@ body.tv .bar{display:none}
   const ORDER = ['planes','trains','autos'], LABEL = {planes:'PLANES',trains:'TRAINS',autos:'AUTOMOBILES'};
   let current = null, shownAt = 0, holdUntil = 0, rotateAt = 0, why = '';
   const triggers = {trains:null, planes:null, autos:null};   // text when something is happening near home
+  // On the TV the right column has a fixed height: drop rows from the bottom (never the picked one) until it fits
+  const ROWBOX={planes:'flaps', autos:'aRows'};
+  function fitCol(tab){
+    if(!document.body.classList.contains('tv') || !ROWBOX[tab] || $('v-'+tab).hidden) return;
+    const col=$('v-'+tab).querySelector('.col:last-child'), box=$(ROWBOX[tab]); if(!col||!box) return;
+    let guard=20;
+    while(col.scrollHeight>col.clientHeight+1 && box.children.length>2 && guard--){
+      const kids=[...box.children].filter(k=>!k.classList.contains('sel')), last=kids[kids.length-1]; if(!last) break;
+      const prev=last.classList.contains('adet')?last.previousElementSibling:null; last.remove(); if(prev) prev.remove();
+    }
+  }
+  setInterval(()=>{ if(current) fitCol(current); },3000);   // fonts and pictures can finish loading after a render and push things down
   function show(tab, reason){
     if(current!==tab){
       for(const x of ORDER) $('v-'+x).hidden = x!==tab;
       $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.tab===tab?'true':'false'));
       document.body.classList.remove('t-planes','t-trains','t-autos'); document.body.classList.add('t-'+tab);
       current=tab; shownAt=Date.now(); showCam(tab, camPick[tab]); setTimeout(()=>drawMap(tab),60);
+      try{ if(tab==='planes') renderPlanes(); else if(tab==='autos') renderTraffic(); }catch(e){}   // data may not be loaded yet on the first tab
     }
     why = reason || '';
   }
@@ -683,6 +697,7 @@ body.tv .bar{display:none}
     add('Landing',land); add('Taking off',off);
     $('fTotal').textContent=up.length+' flights to come';
     const sm=$('smallNow'); sm.hidden=!small.length; sm.textContent=small.length?'Small airports right now: '+small.map(x=>nameOf(x.p).cs+' at '+x.at.name).join(', '):'';
+    fitCol('planes');
     if(current==='planes') drawMap('planes');
   }
 
@@ -763,6 +778,9 @@ body.tv .bar{display:none}
       const at=box.querySelector('.maplibregl-ctrl-attrib'); if(at){ at.classList.remove('maplibregl-compact-show'); at.removeAttribute('open'); }
       paintMap(m,board);
       if(board==='autos' && PLANE_RELAY && !demo){ m.addSource('flow',{type:'raster',tiles:[PLANE_RELAY+'tomtom/flow/{z}/{x}/{y}.png'],tileSize:256,minzoom:6,maxzoom:16}); m.addLayer({id:'flow',type:'raster',source:'flow',paint:{'raster-opacity':0.85}}); }
+      m.addSource('closed',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+      m.addLayer({id:'closed-edge',type:'line',source:'closed',layout:{'line-cap':'round'},paint:{'line-color':'#f3ead8','line-width':7}});
+      m.addLayer({id:'closed',type:'line',source:'closed',layout:{'line-cap':'round'},paint:{'line-color':'#c8102e','line-width':4}});
       m.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
       m.addLayer({id:'route',type:'line',source:'route',paint:{'line-color':'#d9583b','line-width':2.5,'line-dasharray':[2,2]}});
       res();
@@ -784,7 +802,7 @@ body.tv .bar{display:none}
     if(!window.maplibregl){ if(!box.querySelector('.mapnote')) box.innerHTML='<div class="mapnote">The map didn\'t load. Check the internet connection.</div>'; return; }
     const mm=mapFor(board); if(!mm) return;
     await mm.ready; mm.m.resize();
-    mm.markers.forEach(k=>k.remove()); mm.markers=[]; setRoute(mm,[]);
+    mm.markers.forEach(k=>k.remove()); mm.markers=[]; setRoute(mm,[]); const cs=mm.m.getSource('closed'); if(cs) cs.setData({type:'FeatureCollection',features:[]});
     if(board==='autos') pin(mm,HOME.lat,HOME.lon,'HOME','home');
     if(board==='planes'){
       if(!selected){ pin(mm,ROC.lat,ROC.lon,'ROC'); const f=featured&&featured.f; mm.label.textContent=f?(f.airline+' '+f.number+(f.kind==='arrival'?' from '+f.city+' · not near Rochester yet':' to '+f.city+' · at the gate')):'No ROC flights to follow right now'; fitMap(mm,[ROC],10); return; }
@@ -825,7 +843,9 @@ body.tv .bar{display:none}
     if(board==='autos'){
       const ny2=(traffic&&!traffic.note&&traffic.events)||[], ev=ny2.concat((ttEvents||[]).filter(t=>!ny2.some(n=>evWord(n)===t.word && miles(n,t)<0.25))), cams=CAMS.autos.filter(c=>isFinite(c.lat));
       for(const c of cams) pin(mm,c.lat,c.lon,'CAM','dim');
-      for(const e of ev) pin(mm,e.lat,e.lon,evWord(e).toUpperCase(),'hot');
+      const shut=ev.filter(e=>evWord(e)==='Closure'&&e.line&&e.line.length>1), cs=mm.m.getSource('closed');
+      if(cs) cs.setData({type:'FeatureCollection',features:shut.map(e=>({type:'Feature',geometry:{type:'LineString',coordinates:e.line}}))});
+      for(const e of ev) pin(mm,e.lat,e.lon,evWord(e).toUpperCase(),evWord(e)==='Closure'?'closed':'hot');
       if((!traffic||traffic.note) && !(ttEvents&&ttEvents.length)){ mm.label.textContent='Crashes and closures show here once the 511NY or TomTom key is in'; mm.m.fitBounds([[-77.80,43.02],[-77.36,43.28]],{duration:0}); }
       else { mm.label.textContent=ev.length?ev.length+' road notices within 10 mi of home':'No road notices within 10 mi of home'; const near=ev.filter(e=>e.miles<=6); fitMap(mm,[HOME,...(near.length?near:ev.slice(0,3))],13); }
     }
@@ -883,13 +903,17 @@ body.tv .bar{display:none}
         const g=it.geometry||{}, c=g.type==='Point'?g.coordinates:(g.coordinates||[])[0]; if(!c) continue;
         const pr=it.properties||{}, e={word:TT_WORD[pr.iconCategory]||'Slowdown', road:(pr.roadNumbers||[])[0]||pr.from||'Road', dir:'',
           desc:[((pr.events||[])[0]||{}).description, pr.from&&pr.to?pr.from+' to '+pr.to:''].filter(Boolean).join(' · '),
-          reported:pr.startTime||null, lat:+c[1], lon:+c[0], src:'TomTom'};
+          reported:pr.startTime||null, lat:+c[1], lon:+c[0], src:'TomTom',
+          line:g.type==='LineString'?g.coordinates:null, delayMin:pr.delay?Math.round(pr.delay/60):0, mag:pr.magnitudeOfDelay};
+        if(e.line){ let L=0; for(let i=1;i<e.line.length;i++) L+=miles({lat:e.line[i-1][1],lon:e.line[i-1][0]},{lat:e.line[i][1],lon:e.line[i][0]}); e.lenMi=L; }
         e.miles=+miles(e,HOME).toFixed(1); if(e.miles<=10) out.push(e);
       }
       ttEvents=out;
     }catch(e){ ttEvents=null; }
     renderTraffic(); if(current==='autos') drawMap('autos');
   }
+  const MAG={1:'minor',2:'moderate',3:'major'};
+  const detailOf = e => [e.desc||'', e.lenMi>=0.1?(e.lenMi<10?e.lenMi.toFixed(1):Math.round(e.lenMi))+' mi stretch':'', e.delayMin>0?'adds '+e.delayMin+' min':'', MAG[e.mag]&&evWord(e)!=='Closure'?MAG[e.mag]+' delay':''].filter(Boolean).join(' · ');
   function renderTraffic(){
     triggers.autos=null;
     // 511NY notices plus TomTom's; a TomTom notice of the same kind within a quarter mile of a 511NY one is the same thing, so it's skipped
@@ -905,11 +929,12 @@ body.tv .bar{display:none}
     else {
       $('aName').textContent=evWord(top)+' · '+roadOf(top);
       const rp=top.reported?new Date(top.reported):null;
-      $('aSub2').textContent=(top.desc||'')+(rp&&!isNaN(rp)?' · posted '+fmt(rp):'');
+      $('aSub2').textContent=[detailOf(top), rp&&!isNaN(rp)?'posted '+fmt(rp):''].filter(Boolean).join(' · ');
       $('aDist').textContent=top.miles<10?top.miles.toFixed(1)+' MI':Math.round(top.miles)+' MI';
       const rows=$('aRows'); rows.textContent='';
       const ago=e=>{ const m=e.reported?Math.round((Date.now()-new Date(e.reported))/60000):null; return m===null||isNaN(m)?'':m<60?' · '+m+' MIN AGO':m<1440?' · '+Math.round(m/60)+'H AGO':' · '+Math.round(m/1440)+'D AGO'; };
-      for(const e of list.slice(1,4)){ const r=document.createElement('div'); r.className='arow'; [roadOf(e), evWord(e), e.miles.toFixed(1)+' MI'+ago(e)].forEach(v=>{const s=document.createElement('span'); s.textContent=v; r.append(s);}); rows.append(r); }
+      for(const e of list.slice(1,4)){ const r=document.createElement('div'); r.className='arow'; [roadOf(e), evWord(e), e.miles.toFixed(1)+' MI'+ago(e)].forEach((v,k)=>{const s=document.createElement('span'); s.textContent=v; if(k===1&&v==='Closure') s.className='shut'; r.append(s);}); rows.append(r);
+        const d=detailOf(e); if(d){ const dl=document.createElement('div'); dl.className='adet'; dl.textContent=d; dl.title=d; rows.append(dl); } }
       $('aMore').hidden=list.length<1; $('aCount').textContent='';
     }
     $('aNote').textContent=[ny.length||(traffic&&!traffic.note)?'511NY':'', ttEvents?'TomTom':''].filter(Boolean).join(' · ')+(traffic&&traffic.updated&&!demo?' · '+fmt(new Date(traffic.updated)):'');
@@ -921,6 +946,7 @@ body.tv .bar{display:none}
     $('aTotal').textContent=ev.length+(ev.length===1?' notice':' notices');
     // Jump to this tab: a new crash or closure within 5 miles, posted in the last 30 minutes
     const fresh=ev.find(e=>/Crash|Closure/.test(evWord(e)) && e.miles<=5 && e.reported && Date.now()-new Date(e.reported)<30*60000);
+    fitCol('autos');
     if(fresh) triggers.autos='AUTOMOBILES FIRST · '+evWord(fresh).toUpperCase()+' ON '+(fresh.road||'ROAD').toUpperCase()+' '+fresh.miles.toFixed(1)+' MI AWAY';
   }
 
