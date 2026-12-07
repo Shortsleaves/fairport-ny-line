@@ -109,13 +109,14 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .arow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arow span:last-child{text-align:right;font-family:'IBM Plex Mono',monospace}
 .pin.hot i{background:var(--red)}
-.flap{display:grid;grid-template-columns:72px 1fr 64px 112px;gap:3px;font-size:12px;font-weight:600}
+.flap{display:grid;grid-template-columns:72px minmax(0,1fr) 92px 64px 112px;gap:3px;font-size:12px;font-weight:600}
 .flap span{background:var(--deep);color:var(--ink);border-radius:3px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #000}
 .flap span.hot{color:var(--redtxt)}
 @media (max-width:520px){body:not(.tv) .flap,body:not(.tv) .flaphead{grid-template-columns:repeat(2,minmax(0,1fr))}body:not(.tv) .flap{margin-bottom:4px}}
-.flaphead{display:grid;grid-template-columns:72px 1fr 64px 112px;gap:3px;font-size:10px;letter-spacing:1px;color:var(--tan)}
+.flaphead{display:grid;grid-template-columns:72px minmax(0,1fr) 92px 64px 112px;gap:3px;font-size:10px;letter-spacing:1px;color:var(--tan)}
 .fields{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;border-top:1px dashed #b9a988;padding-top:5px}
 .fields b{font-weight:600}
+.info{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;min-height:0;padding:0;margin-left:6px;border-radius:50%;font:600 10px Inter,sans-serif;letter-spacing:0;color:var(--paperink);background:transparent;border:1px solid var(--tan);vertical-align:1px;cursor:pointer}
 .empty{font-size:14px;line-height:1.4}
 .err{font-size:13px;color:var(--redtxt);border:1px solid var(--red);border-radius:8px;padding:8px 12px}
 .ten{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -199,7 +200,7 @@ body.tv .bar{display:none}
 
   <div class="tabrow">
     <div class="tabs" id="tabs" role="group" aria-label="Choose a board">
-      <button type="button" data-tab="planes"><svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true" style="transform:rotate(90deg)"><path d="M16 2c1.2 0 2 1 2 2.4V12l11 6.2v2.6L18 17.6V25l3.4 2.6V30L16 28.4 10.6 30v-2.4L14 25v-7.4L3 20.8v-2.6L14 12V4.4C14 3 14.8 2 16 2z" fill="currentColor"/></svg>PLANES</button>
+      <button type="button" data-tab="planes"><svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true" style="transform:rotate(90deg)"><path d="M16 1.5c1.1 0 1.9 1.2 1.9 3V11l2.3 1.3V10.6c0-.5.4-.8.8-.8s.8.3.8.8v2.6L29.5 18c.3.2.5.5.5.9v1.4c0 .4-.4.6-.7.5L17.9 17.4v7.1l3.6 2.7c.2.2.3.4.3.6v1.1c0 .3-.3.5-.6.4L16 27.9l-5.2 1.4c-.3.1-.6-.1-.6-.4v-1.1c0-.2.1-.4.3-.6l3.6-2.7v-7.1L2.7 20.8c-.3.1-.7-.1-.7-.5v-1.4c0-.4.2-.7.5-.9l7.7-4.8v-2.6c0-.5.4-.8.8-.8s.8.3.8.8v1.7L14.1 11V4.5c0-1.8.8-3 1.9-3z" fill="currentColor"/></svg>PLANES</button>
       <button type="button" data-tab="trains"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><rect x="1" y="1" width="20" height="8" rx="3" fill="currentColor"/><circle cx="6" cy="10.5" r="1.5" fill="currentColor"/><circle cx="16" cy="10.5" r="1.5" fill="currentColor"/></svg>TRAINS</button>
       <button type="button" data-tab="autos"><svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 9V6l3-4h10l4 4h3v3z" fill="currentColor"/><circle cx="6" cy="10" r="1.8" fill="var(--bg)"/><circle cx="16" cy="10" r="1.8" fill="var(--bg)"/></svg>AUTOMOBILES</button>
     </div>
@@ -251,8 +252,10 @@ body.tv .bar{display:none}
       </div>
       <div class="tk">
         <div class="phead"><span class="ey mono">ROC · NEAREST THE AIRPORT</span><span class="note" id="pCount"></span></div>
-        <div class="flaphead mono"><span>FLIGHT</span><span>AIRCRAFT</span><span>ALT FT</span><span>STATUS</span></div>
+        <div class="flaphead mono"><span>FLIGHT</span><span>AIRCRAFT</span><span>FROM / TO</span><span>ALT FT</span><span>STATUS</span></div>
         <div class="col mono" id="flaps" style="gap:3px"></div>
+        <div class="phead" style="margin-top:2px"><span class="ey mono">IN THE AIR NEAR ROCHESTER <button type="button" class="info" id="fInfoBtn" aria-expanded="false" title="What these numbers mean">i</button></span><span class="note" id="fTotal"></span></div>
+        <div class="note" id="fInfo" hidden>Each plane in the air counts once: at an airport if it's within 5 miles of it and under 4,000 ft, otherwise passing through. Planes on the ground aren't counted.</div>
         <div class="fields" id="fields"></div>
       </div>
     </div>
@@ -301,15 +304,16 @@ body.tv .bar{display:none}
   const demo = params.has('demo');
   // Home point: the center of the Town of Perinton (Wikipedia: 43.083 N, 77.433 W), not the house.
   const HOME = {lat:43.083, lon:-77.433};
-  const ROC = {lat:43.1189, lon:-77.6724};   // Greater Rochester International (from memory; verify)
-  // Small fields (codes and positions from memory; verify before final)
+  // Airport locations checked against FAA records (Dec 2026)
+  const ROC = {lat:43.1189, lon:-77.6725};   // Frederick Douglass Greater Rochester International
   const FIELDS = [
-    {name:'Canandaigua', lat:42.9089, lon:-77.3252},
-    {name:'Ledgedale',   lat:43.1811, lon:-77.9153},
-    {name:'Le Roy',      lat:42.9814, lon:-77.9372},
-    {name:'Batavia',     lat:43.0317, lon:-78.1694},
+    {name:'Canandaigua', lat:42.9072, lon:-77.3216},
+    {name:'Ledgedale',   lat:43.1812, lon:-77.9155},
+    {name:'Le Roy',      lat:42.9814, lon:-77.9375},
+    {name:'Batavia',     lat:43.0317, lon:-78.1697},
     {name:'Williamson',  lat:43.2347, lon:-77.1194}
   ];
+  const AT_FIELD_MI = 5, AT_FIELD_FT = 4000;   // "at an airport": within 5 miles and under 4,000 ft
   const ROTATE_MS = 5*60000, HOLD_MS = 5*60000, MIN_STAY_MS = 60000;
   const PLANE_NEAR_MI = 3, PLANE_LOW_FT = 5000, TRAIN_SOON_MIN = 5;
   const FEED = 'https://api-v3.amtraker.com/v3/trains';
@@ -554,11 +558,19 @@ body.tv .bar{display:none}
       || (near && near.p) || null;
     const fl=$('flaps'); fl.textContent='';
     for(const {p} of roc){ const n=nameOf(p), ft=ftOf(p), st=statusAtROC(p), r=document.createElement('div'); r.className='flap'+(selected&&selected.hex===p.hex?' sel':''); r.title='Show on the map'; r.addEventListener('click',()=>{ pickedHex=p.hex; pickedAt=Date.now(); renderPlanes(); });
-      [n.cs, n.type, ft===null?'—':ft===0?'GND':ft.toLocaleString(), st].forEach((v,i)=>{ const s=document.createElement('span'); s.textContent=v; if(i===3&&/LANDING|DEPART/.test(st)) s.className='hot'; r.append(s); }); fl.append(r); }
+      [n.cs, n.type, '…', ft===null?'—':ft===0?'GND':ft.toLocaleString(), st].forEach((v,i)=>{ const s=document.createElement('span'); s.textContent=v; if(i===4&&/LANDING|DEPART/.test(st)) s.className='hot'; r.append(s); }); fl.append(r);
+      const rs=r.children[2]; getRoute(n.cs).then(rt=>{ const e=oneEnd(rt); rs.textContent = e ? e.dir+' '+e.ap.iata : '—'; rs.title = e ? (e.dir==='FROM'?'From ':'To ')+(e.ap.city||e.ap.iata) : 'No route on file'; }); }
     if(!roc.length) fl.innerHTML='<div class="note">No aircraft near ROC right now</div>';
-    $('pCount').textContent=air.length+' in the air · '+fmt(planeAt);
+    $('pCount').textContent='updated '+fmt(planeAt);
+    // Every plane in the air lands in exactly one bucket, so the buckets add up to the total
+    const AIRPORTS=[{name:'ROC (Frederick Douglass)',lat:ROC.lat,lon:ROC.lon}].concat(FIELDS), counts=AIRPORTS.map(()=>0); let passing=0;
+    for(const p of air){ const ft=ftOf(p); let best=-1, bd=1e9; AIRPORTS.forEach((a,k)=>{ const d=miles(p,a); if(d<bd){ bd=d; best=k; } });
+      if(bd<=AT_FIELD_MI && ft!==null && ft<AT_FIELD_FT) counts[best]++; else passing++; }
     const fs=$('fields'); fs.textContent='';
-    for(const f of FIELDS){ const c=planes.filter(p=>miles(p,f)<4 && (ftOf(p)===null||ftOf(p)<3000)).length; const s=document.createElement('span'); s.append(f.name+' '); const b=document.createElement('b'); b.textContent=c; s.append(b); fs.append(s); }
+    AIRPORTS.forEach((a,k)=>{ const s=document.createElement('span'); s.append(a.name+' '); const b=document.createElement('b'); b.textContent=counts[k]; s.append(b); fs.append(s); });
+    const ps=document.createElement('span'); ps.append('Passing through '); const pb=document.createElement('b'); pb.textContent=passing; ps.append(pb); fs.append(ps);
+    const ground=planes.length-air.length;
+    $('fTotal').textContent=(counts.reduce((x,y)=>x+y,0)+passing)+' in the air'+(ground?' · '+ground+' on the ground':'');
     if(current==='planes') drawMap('planes');
   }
 
@@ -567,6 +579,8 @@ body.tv .bar{display:none}
   // Routes: the route a flight number usually flies, from adsbdb.com. Not the filed flight plan, so it's labelled "usual route".
   const routeCache = {};
   const DEMO_ROUTES = {EDV5123:[{iata:'ATL',city:'Atlanta',lat:33.6367,lon:-84.4281},{iata:'ROC',city:'Rochester',lat:ROC.lat,lon:ROC.lon}], SWA1882:[{iata:'ROC',city:'Rochester',lat:ROC.lat,lon:ROC.lon},{iata:'BWI',city:'Baltimore',lat:39.1754,lon:-76.6683}], UAL2201:[{iata:'ROC',city:'Rochester',lat:ROC.lat,lon:ROC.lon},{iata:'ORD',city:'Chicago',lat:41.9786,lon:-87.9048}]};
+  // One end of the trip only: landing at ROC shows where it came from; leaving ROC or passing over shows where it's going
+  const oneEnd = rt => rt ? (rt[1].iata==='ROC' ? {dir:'FROM', ap:rt[0]} : {dir:'TO', ap:rt[1]}) : null;
   async function getRoute(cs){
     if(!/^[A-Z]{3}\d/.test(cs)) return null;            // private planes (tail numbers) don't have routes on file
     if(cs in routeCache) return routeCache[cs];
@@ -582,8 +596,8 @@ body.tv .bar{display:none}
   const maps = {};
   const mapEl = {planes:'pMap', trains:'tMap', autos:'aMap'};
   // Top-down airliner silhouette, nose up (north); rotated by the plane's heading
-  const PLANE_PATH = 'M16 2c1.2 0 2 1 2 2.4V12l11 6.2v2.6L18 17.6V25l3.4 2.6V30L16 28.4 10.6 30v-2.4L14 25v-7.4L3 20.8v-2.6L14 12V4.4C14 3 14.8 2 16 2z';
-  const PLANE_SVG = '<svg viewBox="0 0 32 32" width="30" height="30"><path d="'+PLANE_PATH+'" fill="#d9583b" stroke="#13283a" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  const PLANE_PATH = 'M16 1.5c1.1 0 1.9 1.2 1.9 3V11l2.3 1.3V10.6c0-.5.4-.8.8-.8s.8.3.8.8v2.6L29.5 18c.3.2.5.5.5.9v1.4c0 .4-.4.6-.7.5L17.9 17.4v7.1l3.6 2.7c.2.2.3.4.3.6v1.1c0 .3-.3.5-.6.4L16 27.9l-5.2 1.4c-.3.1-.6-.1-.6-.4v-1.1c0-.2.1-.4.3-.6l3.6-2.7v-7.1L2.7 20.8c-.3.1-.7-.1-.7-.5v-1.4c0-.4.2-.7.5-.9l7.7-4.8v-2.6c0-.5.4-.8.8-.8s.8.3.8.8v1.7L14.1 11V4.5c0-1.8.8-3 1.9-3z';
+  const PLANE_SVG = '<svg viewBox="0 0 32 32" width="34" height="34"><path d="'+PLANE_PATH+'" fill="#d9583b" stroke="#13283a" stroke-width="1.2" stroke-linejoin="round"/></svg>';
   const SMALL_PLANE = c => '<svg viewBox="0 0 32 32" width="16" height="16"><path d="'+PLANE_PATH+'" fill="'+c+'" stroke="#f3ead8" stroke-width="1.5" stroke-linejoin="round"/></svg>';
   const TRAIN_SVG = '<svg viewBox="0 0 28 28" width="28" height="28"><rect x="3" y="8" width="22" height="11" rx="4" fill="#d9583b" stroke="#13283a" stroke-width="2"/><circle cx="9" cy="21" r="2.2" fill="#13283a"/><circle cx="19" cy="21" r="2.2" fill="#13283a"/></svg>';
   // Maps: OpenFreeMap (free, no key, no limits) drawn by MapLibre, restyled per tab as a clean paper map.
@@ -645,7 +659,7 @@ body.tv .bar{display:none}
   }
   function addMarker(mm, lat, lon, html, z){ const el=document.createElement('div'); el.innerHTML=html; if(z) el.style.zIndex=z; const k=new maplibregl.Marker({element:el, anchor:'center'}).setLngLat([lon,lat]).addTo(mm.m); mm.markers.push(k); }
   const pin = (mm,lat,lon,txt,cls) => addMarker(mm,lat,lon,'<span class="pin '+(cls||'')+'"><i></i>'+(txt||'')+'</span>');
-  const glyph = (mm,lat,lon,svg,rot) => addMarker(mm,lat,lon,'<div style="width:30px;height:30px;transform:rotate('+(rot||0)+'deg)">'+svg+'</div>',5);
+  const glyph = (mm,lat,lon,svg,rot) => addMarker(mm,lat,lon,'<div style="width:34px;height:34px;transform:rotate('+(rot||0)+'deg)">'+svg+'</div>',5);
   function setRoute(mm, pts){ const src=mm.m.getSource('route'); if(src) src.setData({type:'FeatureCollection',features:pts.length?[{type:'Feature',geometry:{type:'LineString',coordinates:pts.map(p=>[p.lon,p.lat])}}]:[]}); }
   function fitMap(mm, pts, maxZoom){
     if(pts.length<2){ mm.m.jumpTo({center:[pts[0].lon,pts[0].lat], zoom:maxZoom||11}); return; }
@@ -666,10 +680,10 @@ body.tv .bar{display:none}
       const rt=await getRoute(n.cs);
       if(selected!==sel) return;                         // a newer refresh took over
       if(rt){
-        const [a,b]=rt; setRoute(mm,[a,sel,b]);
-        pin(mm,a.lat,a.lon,a.iata); pin(mm,b.lat,b.lon,b.iata);
-        mm.label.textContent=n.cs+' · '+a.iata+' '+(a.city||'')+' → '+b.iata+' '+(b.city||'')+' · usual route';
-        fitMap(mm,[a,b,sel],9);
+        const e=oneEnd(rt); setRoute(mm, e.dir==='FROM' ? [e.ap,sel] : [sel,e.ap]);
+        pin(mm,e.ap.lat,e.ap.lon,e.ap.iata);
+        mm.label.textContent=n.cs+' · '+(e.dir==='FROM'?'from ':'to ')+(e.ap.city||e.ap.iata)+' ('+e.ap.iata+') · usual route';
+        fitMap(mm,[e.ap,sel],9);
       } else {
         mm.label.textContent=n.cs+' · '+n.type+' · no route on file'+(/^[A-Z]{3}\d/.test(n.cs)?'':' (private flight)');
         pin(mm,ROC.lat,ROC.lon,'ROC'); fitMap(mm,[sel,ROC],11);
@@ -760,6 +774,8 @@ body.tv .bar{display:none}
     const fresh=ev.find(e=>/Crash|Closure/.test(evWord(e)) && e.miles<=5 && e.reported && Date.now()-new Date(e.reported)<30*60000);
     if(fresh) triggers.autos='AUTOMOBILES FIRST · '+evWord(fresh).toUpperCase()+' ON '+(fresh.road||'ROAD').toUpperCase()+' '+fresh.miles.toFixed(1)+' MI AWAY';
   }
+
+  $('fInfoBtn').addEventListener('click',()=>{ const o=$('fInfo').hidden; $('fInfo').hidden=!o; $('fInfoBtn').setAttribute('aria-expanded',o?'true':'false'); });
 
   // ---------- Weather now (National Weather Service, saved by the GitHub job) ----------
   const ICONS = {
