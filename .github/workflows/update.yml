@@ -1,0 +1,58 @@
+name: Update board data
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # every 15 minutes (GitHub may run it a few minutes late)
+  push:
+    branches: [main]
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install requests websockets
+
+      - name: Build site folder
+        run: |
+          mkdir -p site/data
+          cp index.html site/
+          # Start from the last published data so boats seen recently are kept
+          for f in amtrak canal boats; do
+            curl -sf "https://shortsleaves.github.io/fairport-ny-line/data/$f.json" -o "site/data/$f.json" || true
+          done
+
+      - name: Collect trains, canal notices and boats
+        env:
+          AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
+        run: python scripts/collect.py site/data
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

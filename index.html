@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fairport NY Line</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Fairport NY Line: live Amtrak board for trains passing Fairport, NY.
+   Look matches the approved mockup: deep green, cream, signal red. */
+:root{--bg:#0f2219;--card:#15301f;--board:#0a1811;--line:#2c4a38;--rule:#3c5a48;--ink:#efe6d2;--soft:#d6cdb8;--mute:#a9b8ad;--dim:#8fa196;--past:#6f8277;--red:#c8452f;--redtxt:#f2a08f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.disp{font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:800}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Base (phone) layout */
+.stage{padding:20px 16px;display:flex;flex-direction:column;gap:14px;max-width:560px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:3px double var(--rule);padding-bottom:12px}
+.title{font-size:26px;letter-spacing:1px;line-height:1;white-space:nowrap}
+.sub{font-size:12px;color:var(--mute);margin-top:3px}
+.clock{font-size:20px;font-weight:600;line-height:1;text-align:right;white-space:nowrap}
+.date{font-size:12px;color:var(--mute);text-align:right;margin-top:3px}
+.flag{white-space:nowrap;font-size:10px;font-weight:600;letter-spacing:1px;color:var(--redtxt);border:1px solid var(--red);border-radius:4px;padding:3px 7px;display:inline-block;margin-top:6px}
+.flag[hidden]{display:none}
+.main{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--mute)}
+.nhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.nname{font-size:28px;line-height:1;margin-top:4px}
+.nsub{font-size:13px;color:var(--soft);margin-top:4px}
+.count{font-size:42px;font-weight:600;line-height:.9;text-align:right;white-space:nowrap}
+.count small{display:block;font-size:13px}
+.pill{align-self:flex-start;font-size:12px;font-weight:600;background:var(--red);color:#fff;padding:3px 9px;border-radius:999px}
+.pill.ok{background:#2f5a43}
+.train{width:100%;height:auto;display:block}
+.route{position:relative;height:22px}
+.route .rail,.route .done{position:absolute;top:8px;height:3px;left:6px;border-radius:2px}
+.route .rail{right:6px;background:var(--rule)}
+.route .done{background:var(--ink)}
+.stop{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;background:var(--ink);transform:translateX(-50%)}
+.home{position:absolute;top:1px;width:16px;height:16px;border-radius:3px;background:var(--card);border:3px solid var(--ink);transform:translateX(-50%)}
+.dot{position:absolute;top:0;width:18px;height:18px;border-radius:50%;background:var(--red);border:3px solid var(--ink);transform:translateX(-50%);transition:left 1s}
+.labels{position:relative;height:14px;font-size:10px;color:var(--mute);margin-top:-6px}
+.labels span{position:absolute;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--rule);padding-top:10px}
+.stats .k{font-size:10px;color:var(--mute);letter-spacing:.5px}
+.stats .v{font-size:15px;font-weight:600}
+body.tv .stats .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvonly{display:none}body.tv .tvonly{display:inline}
+.empty{font-size:15px;color:var(--soft);padding:8px 0}
+.board{background:var(--board);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.row,.rhead{display:grid;grid-template-columns:58px 1fr 64px;gap:8px;font-size:13px;padding:5px 0}
+.rhead{font-size:10px;color:var(--dim);border-bottom:1px solid var(--line);padding-bottom:4px}
+.rhead .no,.row .no{display:none}
+.row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.past{color:var(--past)}
+.row.next{background:var(--ink);color:var(--bg);font-weight:600;border-radius:4px;padding:6px;margin:0 -6px}
+.row.next .late{color:#a3321f}
+.late{color:var(--redtxt)}
+.foot{font-size:11px;color:var(--dim);line-height:1.5}
+.foot a{color:var(--mute)}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 13px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--rule);border-radius:6px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.err{font-size:13px;color:var(--redtxt);border:1px solid var(--red);border-radius:8px;padding:10px 12px}
+.err[hidden]{display:none}
+
+.canal{background:var(--board);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.canal .k{font-size:10px;color:var(--mute);letter-spacing:1px}
+.canal .v{font-size:14px;margin-top:2px}
+.canal .v a{color:var(--ink)}
+.canal .dimv{color:var(--mute)}
+.boat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* TV layout: a fixed 1280x720 board, scaled to fill the screen */
+body.tv{overflow:hidden;height:100vh}
+body.tv .stage{position:absolute;left:0;top:0;width:1280px;height:720px;max-width:none;margin:0;padding:28px 36px;gap:18px;transform-origin:0 0}
+body.tv .title{font-size:44px;letter-spacing:3px}
+body.tv .sub,body.tv .date{font-size:14px}
+body.tv .clock{font-size:34px}
+body.tv .flag{font-size:12px}
+body.tv .main{flex-direction:row;gap:24px;flex:1 1 auto;min-height:0}
+body.tv .card{flex:0 0 744px;padding:22px 26px;gap:16px}
+body.tv .eyebrow{font-size:13px;letter-spacing:2px}
+body.tv .nname{font-size:50px}
+body.tv .nsub{font-size:17px}
+body.tv .count{font-size:64px}
+body.tv .count small{display:inline;font-size:24px}
+body.tv .pill{font-size:13px;padding:4px 10px}
+body.tv .labels{font-size:12px;height:18px;margin-top:0}
+body.tv .stats{margin-top:auto;gap:14px}
+body.tv .stats .k{font-size:12px}
+body.tv .stats .v{font-size:24px}
+body.tv .board{flex:1 1 auto;padding:18px;gap:4px}
+body.tv .row,body.tv .rhead{grid-template-columns:84px 40px 1fr 78px;font-size:14px}
+body.tv .rhead{font-size:11px}
+body.tv .rhead .no,body.tv .row .no{display:block}
+body.tv .foot{font-size:12px}
+body.tv .canal{grid-template-columns:300px 1fr;gap:22px;padding:10px 18px;align-items:start}
+body.tv .canal .k{font-size:11px}
+body.tv .canal .v{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.tv .canal .v.boats{white-space:normal}
+body.tv .svgwrap svg{height:84px;width:auto}
+body.tv .bar{display:none}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="top">
+    <div>
+      <div class="title disp">FAIRPORT NY LINE</div>
+      <div class="sub">Amtrak trains passing Perinton, NY</div>
+    </div>
+    <div>
+      <div class="clock mono" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+      <div style="text-align:right"><span class="flag mono" id="sample" hidden>SAMPLE DATA</span></div>
+    </div>
+  </header>
+
+  <div class="err" id="err" hidden></div>
+
+  <div class="main">
+    <section class="card" aria-live="polite">
+      <div class="nhead">
+        <div>
+          <div class="eyebrow mono">NEXT TRAIN PAST FAIRPORT</div>
+          <div class="nname disp" id="nName">Loading…</div>
+          <div class="nsub" id="nSub">Checking the live Amtrak feed</div>
+        </div>
+        <div class="count mono" id="nCount"></div>
+      </div>
+      <div class="pill" id="nPill" hidden></div>
+
+      <div class="svgwrap"><svg class="train" viewBox="0 0 690 96" role="img" aria-label="Side view of a passenger train">
+        <line x1="0" y1="88" x2="690" y2="88" stroke="#3c5a48" stroke-width="3"/>
+        <path d="M14 26 Q14 14 34 14 L196 14 L196 80 L14 80 Z" fill="#c9ccc8"/>
+        <rect x="204" y="14" width="196" height="66" rx="4" fill="#c9ccc8"/>
+        <rect x="408" y="14" width="196" height="66" rx="4" fill="#c9ccc8"/>
+        <rect x="14" y="56" width="590" height="6" fill="#c8452f"/>
+        <rect x="14" y="63" width="590" height="3" fill="#1d3a6b"/>
+        <rect x="26" y="26" width="30" height="20" rx="3" fill="#1b2a24"/>
+        <g fill="#1b2a24" id="win"></g>
+        <g fill="#26302c" id="wheels"></g>
+        <g fill="#a9b8ad"><rect x="624" y="44" width="40" height="3" rx="1.5"/><rect x="636" y="54" width="30" height="3" rx="1.5"/></g>
+      </svg></div>
+
+      <div>
+        <div class="route" id="route">
+          <div class="rail"></div><div class="done" id="done" style="width:0"></div>
+          <div class="stop" style="left:6px"></div>
+          <div class="stop" style="left:38%"></div>
+          <div class="home" style="left:58%" title="Fairport (you)"></div>
+          <div class="stop" style="left:calc(100% - 6px);background:#3c5a48"></div>
+          <div class="dot" id="dot" hidden></div>
+        </div>
+        <div class="labels mono">
+          <span style="left:0">BUFFALO</span>
+          <span style="left:38%;transform:translateX(-50%)">ROCHESTER</span>
+          <span style="left:58%;transform:translateX(-30%);color:#efe6d2;font-weight:600">FAIRPORT · YOU</span>
+          <span style="right:0">SYRACUSE</span>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div><div class="k">PASSES <span class="tvonly">FAIRPORT </span>(EST.)</div><div class="v mono" id="sTime">—</div></div>
+        <div><div class="k">LAST STATION</div><div class="v mono" id="sLast">—</div></div>
+        <div><div class="k"><span class="tvonly">POSITION </span>UPDATED</div><div class="v mono" id="sAge">—</div></div>
+      </div>
+    </section>
+
+    <section class="board">
+      <div class="eyebrow mono" style="padding-bottom:6px">TODAY PAST FAIRPORT</div>
+      <div class="rhead mono"><span>TIME</span><span class="no">NO.</span><span>TRAIN</span><span>STATUS</span></div>
+      <div id="rows"></div>
+    </section>
+  </div>
+
+  <section class="canal" aria-live="polite">
+    <div>
+      <div class="k mono">ERIE CANAL · PITTSFORD–MACEDON</div>
+      <div class="v" id="cSeason">—</div>
+    </div>
+    <div hidden>
+      <div class="k mono">BOATS NOW</div>
+      <div class="v boats" id="cBoats">—</div>
+    </div>
+    <div>
+      <div class="k mono">LATEST NOTICE</div>
+      <div class="v" id="cNotice">—</div>
+    </div>
+  </section>
+
+  <div class="bar">
+    <button type="button" id="tvBtn">TV view</button>
+    <button type="button" id="fsBtn">Full screen</button>
+  </div>
+
+  <div class="foot" id="foot">Fairport times are estimates worked out from Rochester station times. CSX freight not shown (no public live data). Data: <a href="https://amtraker.com">Amtraker</a> and NYS Canal Corporation notices.</div>
+</div>
+
+<script>
+{
+  // ---- Settings (estimates; adjust after checking against a real train) ----
+  const FEED = 'https://api-v3.amtraker.com/v3/trains';
+  const EAST_MIN = 12;   // minutes from leaving Rochester to passing Fairport (estimate)
+  const WEST_MIN = 10;   // minutes from passing Fairport to arriving Rochester (estimate)
+  const REFRESH_MS = 60000;
+  // Route strip: longitude -> % along the strip (schematic, not to scale)
+  const STRIP = [[-78.75,0],[-77.61,38],[-77.44,58],[-76.06,100]];
+
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  let trains = [], demo = params.has('demo'), lastFetch = null;
+
+  // Draw repeated windows and wheels on the train drawing
+  (function drawTrain(){
+    const ns='http://www.w3.org/2000/svg';
+    const add=(g,tag,a)=>{const e=document.createElementNS(ns,tag);for(const k in a)e.setAttribute(k,a[k]);g.appendChild(e)};
+    [[72,4],[216,6],[420,6]].forEach(([x0,n])=>{for(let i=0;i<n;i++)add($('win'),'rect',{x:x0+i*30,y:28,width:22,height:18,rx:2})});
+    [44,64,150,170,232,252,352,372,436,456,556,576].forEach(cx=>add($('wheels'),'circle',{cx,cy:82,r:6}));
+  })();
+
+  const t = s => s ? new Date(s) : null;
+  const fmt = d => d ? d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'}) : '—';
+  const fmtShort = d => fmt(d).replace(' AM','A').replace(' PM','P');
+  const shortName = n => (n||'Train').replace('Empire Service','Empire Svc').replace('Lake Shore Limited','Lake Shore');
+  const shortDest = n => (n||'').replace(/^New York.*$/,'NYC').replace(/^Niagara Falls.*$/,'Niagara').replace(/^Toronto.*$/,'Toronto').replace(/^Chicago.*$/,'Chicago').replace(/^Boston.*$/,'Boston').replace(/, [A-Z]{2}$/,'');
+
+  function stripPct(lon){
+    if(lon<=STRIP[0][0]) return 0;
+    for(let i=1;i<STRIP.length;i++){
+      const [x0,p0]=STRIP[i-1],[x1,p1]=STRIP[i];
+      if(lon<=x1) return p0+(p1-p0)*(lon-x0)/(x1-x0);
+    }
+    return 100;
+  }
+
+  // Turn one feed train into what the board needs, or null if it doesn't pass Fairport
+  function shape(tr){
+    const st = tr.stations||[];
+    const i = st.findIndex(s=>s.code==='ROC');
+    if(i<0) return null;
+    const east = st[i+1] && st[i+1].code==='SYR';
+    const west = st[i-1] && st[i-1].code==='SYR';
+    if(!east && !west) return null;
+    const roc = st[i];
+    let when, late=null;
+    if(east){
+      const dep = t(roc.dep||roc.schDep||roc.arr||roc.schArr);
+      when = dep && new Date(dep.getTime()+EAST_MIN*60000);
+      if(roc.dep && roc.schDep) late = Math.round((t(roc.dep)-t(roc.schDep))/60000);
+    } else {
+      const arr = t(roc.arr||roc.schArr||roc.dep||roc.schDep);
+      when = arr && new Date(arr.getTime()-WEST_MIN*60000);
+      if(roc.arr && roc.schArr) late = Math.round((t(roc.arr)-t(roc.schArr))/60000);
+    }
+    if(!when || isNaN(when)) return null;
+    const done = st.filter(s=>s.status==='Departed');
+    const last = done[done.length-1];
+    return {
+      num: String(tr.trainNum||''), name: tr.routeName, dest: tr.destName, orig: tr.origName,
+      east, when, late, lon: Number(tr.lon), lat: Number(tr.lat),
+      last: last ? (last.name||last.code)+' '+fmt(t(last.dep||last.arr)).replace(/ [AP]M/,'') : null,
+      updated: t(tr.lastValTS||tr.updatedAt)
+    };
+  }
+
+  function demoTrains(){
+    const now=Date.now(), m=x=>new Date(now+x*60000);
+    return [
+      {num:'280',name:'Empire Service',dest:'New York',east:true,when:m(-260),late:0,lon:-76.5},
+      {num:'284',name:'Empire Service',dest:'New York',east:true,when:m(-85),late:3,lon:-75.9},
+      {num:'48',name:'Lake Shore Limited',dest:'New York & Boston',east:true,when:m(6),late:12,lon:-77.53,last:'Rochester '+fmt(m(-6)).replace(/ [AP]M/,''),updated:m(-2)},
+      {num:'64',name:'Maple Leaf',dest:'New York',east:true,when:m(205),late:0,lon:-78.6},
+      {num:'281',name:'Empire Service',dest:'Niagara Falls',east:false,when:m(424),late:0,lon:-74.5},
+      {num:'283',name:'Empire Service',dest:'Niagara Falls',east:false,when:m(591),late:0,lon:-73.9}
+    ];
+  }
+
+  async function load(){
+    if(demo){ trains=demoTrains(); lastFetch=new Date(); render(); return; }
+    try{
+      let data;
+      try{
+        const r = await fetch(FEED,{cache:'no-store'});
+        if(!r.ok) throw new Error('feed answered '+r.status);
+        data = await r.json();
+      }catch(e1){
+        // Backup: the copy our GitHub job saves every 15 minutes
+        const r2 = await fetch('data/amtrak.json',{cache:'no-store'});
+        if(!r2.ok) throw e1;
+        data = (await r2.json()).trains || {};
+      }
+      const list = [];
+      for(const k in data) for(const tr of (data[k]||[])){ const s=shape(tr); if(s) list.push(s); }
+      trains = list; lastFetch = new Date();
+      $('err').hidden = true;
+    }catch(e){
+      $('err').hidden = false;
+      $('err').textContent = 'Can\'t reach the live Amtrak feed ('+e.message+'). '+(lastFetch?'Showing data from '+fmt(lastFetch)+'. ':'')+'Trying again every minute. If this never clears, the feed may not allow web pages to read it.';
+    }
+    render();
+  }
+
+  function render(){
+    const now = new Date();
+    $('sample').hidden = !demo;
+    const list = trains.slice().sort((a,b)=>a.when-b.when);
+    const next = list.find(x=>x.when.getTime() > now.getTime()-60000);
+
+    if(!next){
+      $('nName').textContent = lastFetch ? 'No trains coming' : 'Not connected';
+      $('nSub').textContent = lastFetch ? 'No Amtrak trains past Fairport in the live feed right now' : 'Waiting for the live Amtrak feed';
+      $('nCount').textContent=''; $('nPill').hidden=true; $('dot').hidden=true; $('done').style.width='0';
+      $('sTime').textContent='—'; $('sLast').textContent='—'; $('sAge').textContent='—';
+    } else {
+      $('nName').textContent = next.name || 'Amtrak';
+      $('nSub').textContent = 'Train '+next.num+' · '+(next.east?'Eastbound':'Westbound')+' · to '+(next.dest||'—');
+      const mins = Math.ceil((next.when-now)/60000);
+      const c = $('nCount'); c.textContent='';
+      if(mins<=0){ c.textContent='NOW'; }
+      else if(mins<120){ c.append(String(mins)); const s=document.createElement('small'); s.textContent=' MIN'; c.append(s); }
+      else { c.textContent = (mins/60).toFixed(1).replace('.0','')+'h'; }
+      const p=$('nPill');
+      if(next.late===null){ p.hidden=true; }
+      else { p.hidden=false; p.className='pill'+(next.late<=5?' ok':''); p.textContent = next.late<=0?'On time': next.late<=5?'About on time (+'+next.late+' min)':'Running '+next.late+' min late'; }
+      if(isFinite(next.lon)){
+        const pct = stripPct(next.lon), d=$('dot');
+        d.hidden=false; d.style.left=pct+'%';
+        $('done').style.width = (next.east? pct : 100-pct)+'%';
+        $('done').style.left = next.east? '6px' : pct+'%';
+      } else { $('dot').hidden=true; }
+      $('sTime').textContent = fmt(next.when);
+      $('sLast').textContent = next.last || '—';
+      const upd = next.updated || lastFetch;
+      $('sAge').textContent = upd ? (Math.max(0,Math.round((now-upd)/60000))+' min ago') : '—';
+    }
+
+    const rows = $('rows'); rows.textContent='';
+    if(!list.length){ const e=document.createElement('div'); e.className='empty'; e.textContent='No trains in the feed yet.'; rows.append(e); }
+    for(const x of list){
+      const row=document.createElement('div');
+      const passed = x.when.getTime() <= now.getTime()-60000;
+      row.className='row mono'+(passed?' past':'')+(x===next?' next':'');
+      const cells=[fmtShort(x.when), x.num, shortName(x.name)+' → '+shortDest(x.dest)];
+      cells.forEach((v,i)=>{const s=document.createElement('span'); if(i===1)s.className='no'; s.textContent=(i===2 && !document.body.classList.contains('tv'))? x.num+' '+v : v; row.append(s);});
+      const s=document.createElement('span');
+      if(passed) s.textContent='Passed';
+      else if(x.late && x.late>5){ s.textContent='+'+x.late+' min'; s.className='late'; }
+      else s.textContent='On time';
+      row.append(s); rows.append(row);
+    }
+  }
+
+  // ---- Erie Canal: season, boats, notices ----
+  // 2026 season dates from the NYS Canal Corporation (Notice to Mariners, Jan 20, 2026). Update each year.
+  const SEASON = {open:new Date('2026-05-15T08:00:00-04:00'), close:new Date('2026-10-14T18:00:00-04:00'), year:2026};
+  const PLACES = [['Pittsford',43.0906,-77.5150],['Bushnell’s Basin',43.0620,-77.4880],['Fairport',43.0987,-77.4419],['Perinton',43.0830,-77.3900],['Macedon',43.0690,-77.2990]];
+  let canal = null, boatData = null, canalNote = '';
+  const near = (lat,lon) => { let best=null,bd=1e9; for(const [n,a,o] of PLACES){ const d=(a-lat)**2+((o-lon)*0.73)**2; if(d<bd){bd=d;best=n;} } return best; };
+  const mdate = s => { const d=new Date(s); return isNaN(d)?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric'}); };
+
+  async function loadCanal(){
+    if(demo){
+      canal = {alerts:[{date:'2026-10-30T10:03',title:'Regatta: Erie Canal - Pittsford',url:'https://www.canals.ny.gov/Boating-Information/Canal-Alerts'}]};
+      boatData = {boats:[{name:'COLONIAL BELLE',lat:43.0995,lon:-77.4450,knots:4.1,seen:new Date().toISOString()}]};
+      renderCanal(); return;
+    }
+    try{
+      const [a,b] = await Promise.all(['data/canal.json','data/boats.json'].map(f=>fetch(f,{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })));
+      canal=a; boatData=b; canalNote='';
+    }catch(e){ canalNote = 'Canal and boat data appear once the board runs from its web address.'; }
+    renderCanal();
+  }
+
+  function renderCanal(){
+    const now=new Date(), s=$('cSeason');
+    if(now<SEASON.open) s.textContent='Opens '+SEASON.open.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' for the '+SEASON.year+' season';
+    else if(now<=SEASON.close) s.textContent='Open · season ends '+SEASON.close.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    else s.textContent='Closed for winter since '+SEASON.close.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+
+    const bx=$('cBoats'); bx.textContent='';
+    if(canalNote && !boatData){ bx.textContent='—'; bx.className='v boats dimv'; }
+    else {
+      const list=(boatData&&boatData.boats||[]).filter(b=>isFinite(b.lat));
+      if(!list.length){ bx.className='v boats dimv'; bx.textContent = boatData&&boatData.note ? 'Boat tracking not set up yet' : 'None broadcasting right now'; }
+      else { bx.className='v boats'; list.slice(0,3).forEach(b=>{ const d=document.createElement('div'); d.className='boat'; d.textContent=(b.name||('Boat '+b.mmsi))+' · near '+near(b.lat,b.lon)+(b.knots!=null?' · '+Number(b.knots).toFixed(1)+' kn':''); bx.append(d); }); if(list.length>3){ const d=document.createElement('div'); d.className='dimv'; d.textContent='+'+(list.length-3)+' more'; bx.append(d);} }
+    }
+
+    const nx=$('cNotice'); nx.textContent='';
+    const al=canal&&canal.alerts&&canal.alerts[0];
+    if(canalNote && !canal){ nx.className='v dimv'; nx.textContent=canalNote; }
+    else if(!al){ nx.className='v dimv'; nx.textContent='No recent notices for this stretch'; }
+    else { nx.className='v'; const a=document.createElement('a'); a.href=al.url; a.textContent=al.title; nx.append(mdate(al.date)+' · ', a); }
+  }
+
+  function tick(){
+    const now=new Date();
+    $('clock').textContent = fmt(now);
+    $('date').textContent = now.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'America/New_York'});
+    render();
+  }
+
+  // TV mode: fixed 1280x720 board scaled to the window
+  function fit(){
+    const tv = document.body.classList.contains('tv');
+    $('stage').style.transform = tv ? 'scale('+Math.min(innerWidth/1280, innerHeight/720)+')' : '';
+    if(tv){ const s=Math.min(innerWidth/1280, innerHeight/720); $('stage').style.left=((innerWidth-1280*s)/2)+'px'; $('stage').style.top=((innerHeight-720*s)/2)+'px'; }
+    else { $('stage').style.left=''; $('stage').style.top=''; }
+  }
+  function setTV(on){ document.body.classList.toggle('tv',on); fit(); render(); }
+  const autoTV = () => innerWidth>=900 && innerWidth/innerHeight>1.3;
+  setTV(params.get('view')==='tv' || (params.get('view')!=='phone' && autoTV()));
+  addEventListener('resize',()=>{ if(!params.get('view')) setTV(autoTV()); else fit(); });
+  $('tvBtn').addEventListener('click',()=>setTV(true));
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape' && document.body.classList.contains('tv') && !params.get('view')) setTV(false); });
+  $('fsBtn').addEventListener('click',async()=>{ try{ await document.documentElement.requestFullscreen(); }catch(e){} });
+
+  // Keep the screen awake where the browser allows it
+  (async()=>{ try{ if('wakeLock' in navigator){ await navigator.wakeLock.request('screen'); } }catch(e){} })();
+
+  tick(); load(); loadCanal();
+  setInterval(tick, 1000);
+  setInterval(()=>{ load(); loadCanal(); }, REFRESH_MS);
+}
+</script>
+</body>
+</html>
